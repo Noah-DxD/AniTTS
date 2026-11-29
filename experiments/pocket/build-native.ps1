@@ -46,7 +46,6 @@ $runner = Replace-RunnerAnchor $runner '    while (frames < max_frames) {' `
     "    animetts::profile_phase(animetts::Phase::generation);`n    while (frames < max_frames) {"
 $runner = Replace-RunnerAnchor $runner '    if (stop == nullptr) stop = codec_audio_lm_stop_reason(alm);' `
     "    animetts::profile_phase(animetts::Phase::finished);`n    if (stop == nullptr) stop = codec_audio_lm_stop_reason(alm);"
-[IO.File]::WriteAllText("$out/tts_runner_probe.cpp", $runner)
 $probeRunner = '#include "streaming_prefix.h"' + "`n" + $runner
 $probeRunner = Replace-RunnerAnchor $probeRunner '                    stream_out * so) {' `
     '                    stream_out * so, bool single_segment, bool & pocket_used) {'
@@ -91,12 +90,10 @@ $link = @("-static-libstdc++", "-L$libs", "-Wl,-rpath-link,$libs", "-lcodec", "-
 & $clang @flags -DANIMETTS_RUNNER_PROFILE "$root/tools/pocket_probe.cpp" "$out/tts_runner_probe.o" @objects @link -o "$out/pocket-probe"
 if ($LASTEXITCODE) { throw "Could not link pocket-probe" }
 if (!$ProbeOnly) {
-    # v0.1.0 exposes per-PCM cancellation. Pocket may decode a whole sentence
-    # before PCM, so poll the application's stop flag once per acoustic frame too.
-    # Apply the one-line adaptation only to our private build copy.
+    # Reuse the measured runner and preserve per-frame cancellation in the app.
     $loop = 'while (frames < max_frames) {'
     $guard = 'if (animetts_pocket_stopped()) { out->error = "Cancelled"; return false; }'
-    $adapted = 'extern "C" bool animetts_pocket_stopped();' + "`n" + (Replace-RunnerAnchor $runner $loop "$loop $guard")
+    $adapted = 'extern "C" bool animetts_pocket_stopped();' + "`n" + (Replace-RunnerAnchor $probeRunner $loop "$loop $guard")
     [IO.File]::WriteAllText("$out/tts_runner_android.cpp", $adapted)
     & $clang @flags -c "$out/tts_runner_android.cpp" -o "$out/tts_runner_android.o"
     if ($LASTEXITCODE) { throw "Failed to compile cancellable runner" }

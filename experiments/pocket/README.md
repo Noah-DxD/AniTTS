@@ -11,6 +11,21 @@ pwsh -File experiments/pocket/fetch.ps1 -ModelName qwen
 
 The pack directories are `.work/pocket-model` and `.work/qwen-model`. Pocket uses reference audio at its original amplitude and its model's Japanese text preprocessing and voice conditioning. Qwen uses reference audio and the exact transcript. Its reference-dependent speaker state is cached separately. The app requests 600 ms streaming chunks for Qwen. Fish sampling controls have no direct equivalent in either backend.
 
-The separate native `pocket-probe` accepts a model file, codec file, input directory, output directory, CPU thread count, provider, and optional chunk size. Each row of the input `cases.tsv` contains a case name, a local WAV/TXT reference stem, and the UTF-8 target text. The probe is generated under `.work/pocket-native`. On Windows, the upstream desktop CLI can misread Japanese on legacy process code pages. The Android JNI bridge passes UTF-8 bytes directly.
+The separate native `pocket-probe` accepts a model file, codec file, input directory, output directory, CPU thread count, provider, and chunk size. The probe is generated under `.work/pocket-native`. Each row of the input `cases.tsv` contains a case name, a local 24 kHz mono WAV reference stem, and the UTF-8 target text. Include the matching transcript as a TXT file for Qwen. On Windows, the upstream desktop CLI can misread Japanese on legacy process code pages. The Android JNI bridge passes UTF-8 bytes directly.
+
+## Compare Pocket decoding on device
+
+The 0.3 development build emits the first four Pocket Mimi frames while generation continues on single-segment requests. It decodes growing causal prefixes and submits only new PCM. Requests with several text segments use the existing segment joins. The Qwen and Fish paths keep their existing behavior. [Galaxy benchmark and limitations](../../docs/V0.3-INFERENCE-BENCHMARK.md)
+
+Stage the two Pocket GGUF files in `model/`, the local TSV and reference WAVs in `inputs/`, and the executable beside its `lib/` directory. Start each pass with an empty output directory to include new reference enrollment. Keep the recordings, generated audio and models outside version control.
+
+```sh
+mkdir -p baseline progressive
+export LD_LIBRARY_PATH=./lib
+./pocket-probe model/pocket-tts-ja-q8_0.gguf model/codec-q8_0-lm-q8_0.gguf inputs baseline 6 cpu 160 - 42 0
+./pocket-probe model/pocket-tts-ja-q8_0.gguf model/codec-q8_0-lm-q8_0.gguf inputs progressive 6 cpu 160 - 42 4 multiple
+```
+
+`timings.csv` tracks voice enrollment, prompt and prefill, generation wall time, decoding, first PCM, process RSS and estimated playback gaps. Generation wall time includes decoder calls made during the generation loop. Decoder time also includes the final decode. Compare matching WAV hashes to check whether the scheduling changes affect output.
 
 [Model and runtime provenance](../../THIRD_PARTY_NOTICES.md) · [Galaxy comparison](../../docs/BENCHMARKS.md)

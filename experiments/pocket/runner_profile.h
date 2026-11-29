@@ -10,7 +10,7 @@ int pocket_prefix_frames();
 bool pocket_multiple_chunks();
 #else
 inline void profile_phase(Phase) {}
-inline int pocket_prefix_frames() { return 0; }
-inline bool pocket_multiple_chunks() { return false; }
+inline int pocket_prefix_frames() { return 4; }
+inline bool pocket_multiple_chunks() { return true; }
 #endif
 }

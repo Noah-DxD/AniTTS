@@ -50,6 +50,8 @@ Open **Home → Android TTS settings** and select **Anime Voice** as the preferr
 
 ## Galaxy S25 Ultra results
 
+The `feature/inference-optimization` branch develops v0.3.0. The current stable release is v0.2.0. The branch report records the Pocket streaming measurements, reference-length and precision comparisons, and Adreno crash reproduction. [v0.3 inference benchmark](docs/V0.3-INFERENCE-BENCHMARK.md)
+
 These are historical CPU measurements from the development device. The table shows a matched Japanese prompt and one navigation-style reference. Cold starts with an unloaded engine. Warm reuses the loaded engine and prepared voice. Both passes bypass cached utterances and fallback. First PCM measures delivery to the synthesis callback.
 
 | Engine | Cold first PCM | Warm first PCM | Cold total | Warm total | Cold / warm peak PSS |
