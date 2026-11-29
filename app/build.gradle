@@ -1,0 +1,36 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+def emulatorBuild = providers.gradleProperty('x86Emulator').map { it.toBoolean() }.getOrElse(false)
+if (emulatorBuild) {
+    layout.buildDirectory.set(rootProject.layout.projectDirectory.dir('.work/android-x86-build'))
+}
+android {
+    namespace 'dev.animetts'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'dev.animetts'
+        minSdk 29
+        targetSdk 35
+        versionCode 2
+        versionName '0.2.0'
+        testInstrumentationRunner 'dev.animetts.test.MatrixInstrumentation'
+        ndk { abiFilters(emulatorBuild ? 'x86_64' : 'arm64-v8a') }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    sourceSets.androidTest.java.srcDir '../tools/benchmark-common'
+    if (!emulatorBuild) {
+        sourceSets.main.jniLibs.srcDir rootProject.file('.work/pocket-jni')
+    }
+}
+dependencies {
+    implementation "com.microsoft.onnxruntime:onnxruntime-android:${rootProject.ext.ortVersion}"
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}

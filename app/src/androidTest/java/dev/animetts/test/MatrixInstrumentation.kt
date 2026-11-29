@@ -1,0 +1,212 @@
+package dev.animetts.test
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.os.Bundle
+import android.net.Uri
+import android.util.Log
+import dev.animetts.benchmark.runMatrix
+import dev.animetts.engine.BackendId
+import dev.animetts.storage.ModelManager
+import dev.animetts.storage.ProfileStore
+import dev.animetts.storage.ReferenceAudio
+import dev.animetts.storage.ReferenceSignal
+import dev.animetts.tts.Job
+import dev.animetts.tts.BackendBenchmark
+import dev.animetts.tts.Runtime
+import java.io.File
+import java.util.Locale
+import android.os.SystemClock
+
+/** Installed separately for on-device benchmarks. Reads private test inputs via run-as. */
+class MatrixInstrumentation : Instrumentation() {
+    private lateinit var arguments: Bundle
+    override fun onCreate(args: Bundle?) {
+        super.onCreate(args)
+        arguments = args ?: Bundle()
+        start()
+    }
+
+    override fun onStart() {
+        val result = Bundle()
+        try {
+            val input = File(targetContext.filesDir, "benchmark-input")
+            val output = File(targetContext.filesDir, "benchmark-output")
+            val models = ModelManager(targetContext)
+            val profiles = ProfileStore(targetContext)
+            when (arguments.getString("mode")) {
+                "install-pocket", "install-model" -> {
+                    val id = arguments.getString("backend")?.let(BackendId::valueOf) ?: BackendId.POCKET
+                    require(id != BackendId.FISH)
+                    val model = ModelManager(targetContext, id)
+                    if (!model.ready) model.importZip(Uri.fromFile(File(input, "${id.archiveFolder}.zip")), { false }, { _, _ -> })
+                    check(model.ready && model.verify())
+                    check(models.ready) { "Fish model disappeared during candidate installation" }
+                    result.putLong("model_bytes", model.totalBytes)
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+                "configure-backend" -> {
+                    val rt = Runtime.get(targetContext)
+                    val id = BackendId.valueOf(requireNotNull(arguments.getString("backend")))
+                    val previous = rt.backend
+                    rt.selectBackend(id)
+                    check(rt.backend == id)
+                    result.putString("previous_backend", previous.name)
+                    result.putString("backend", id.name)
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+                "benchmark-backends" -> {
+                    val rt = Runtime.get(targetContext)
+                    val profile = arguments.getString("referenceSha256")?.let { sha ->
+                        requireNotNull(profiles.list().firstOrNull { it.audioHash.equals(sha, ignoreCase = true) }) {
+                            "No installed voice profile matches the requested reference hash"
+                        }
+                    } ?: requireNotNull(profiles.active()) { "No active voice profile" }
+                    val selected = rt.backend
+                    val installed = BackendId.entries.count { rt.model(it).ready }
+                    result.putString("profile", profile.name)
+                    result.putString("reference_sha256", profile.audioHash)
+                    rt.startBenchmark(arguments.getString("text", BackendBenchmark.DEFAULT_SENTENCE), profile.id)
+                    val limit = SystemClock.elapsedRealtime() + 360_000
+                    var message = ""
+                    while (rt.benchmarkState.running && SystemClock.elapsedRealtime() < limit) {
+                        val progress = rt.benchmarkState.message
+                        if (message != progress) {
+                            message = progress
+                            sendStatus(1, Bundle().apply { putString("progress", progress) })
+                        }
+                        SystemClock.sleep(100)
+                    }
+                    if (rt.benchmarkState.running) {
+                        rt.cancelBenchmark()
+                        error("Backend benchmark timed out")
+                    }
+                    val state = rt.benchmarkState
+                    check(rt.backend == selected)
+                    check(state.failures.isEmpty() && state.results.size == installed) {
+                        state.failures.joinToString { "${it.backendId}: ${it.message}" }.ifEmpty { state.message }
+                    }
+                    for (measurement in state.results) {
+                        result.putString(measurement.backendId.name, measurement.provider)
+                        for ((name, pass) in listOf("cold" to measurement.cold, "warm" to measurement.warm)) {
+                            check(pass.output.isFile)
+                            result.putString("${measurement.backendId.name}_$name",
+                                "prep=${pass.preparationMs} first=${pass.firstPcmMs} total=${pass.totalMs} synth=${pass.synthesisMs} " +
+                                    "seconds=${pass.durationSeconds} rtf=${pass.realTimeFactor} pss_kib=${pass.peakPssKiB}")
+                        }
+                    }
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+                "configure-threads" -> {
+                    val threads = requireNotNull(arguments.getString("threads")).toInt()
+                    require(threads in 1..8)
+                    val prefs = Runtime.get(targetContext).prefs
+                    val previous = prefs.threads
+                    check(prefs.data.edit().putInt("threads", threads).commit())
+                    check(prefs.threads == threads)
+                    result.putInt("previous_threads", previous)
+                    result.putInt("threads", threads)
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+                "fallback" -> {
+                    val rt = Runtime.get(targetContext)
+                    val prefs = rt.prefs.data
+                    val oldProvider = prefs.getString("fallback", null)
+                    val oldDeadline = prefs.getInt("thresholdMs", 2000)
+                    val provider = requireNotNull(arguments.getString("provider"))
+                    require(provider in setOf("com.samsung.SMT", "com.google.android.tts"))
+                    val job = Job()
+                    try {
+                        check(prefs.edit().putString("fallback", provider).putInt("thresholdMs", 250).commit())
+                        var bytes = 0L
+                        var sampleRate = 0
+                        rt.run(job, "Turn left at the next intersection.", null, Locale.US, 100, true, null) { format, pcm ->
+                            sampleRate = format.rate
+                            bytes += pcm.size
+                        }
+                        check(bytes > 0 && rt.lastStats.startsWith("Offline fallback")) { rt.lastStats }
+                        result.putString("provider", provider)
+                        result.putString("timings", rt.lastStats)
+                        result.putLong("pcm_bytes", bytes)
+                        result.putInt("sample_rate", sampleRate)
+                    } finally {
+                        rt.cancel(job)
+                        prefs.edit().putString("fallback", oldProvider).putInt("thresholdMs", oldDeadline).commit()
+                    }
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+                "provision" -> {
+                    check(profiles.list().isEmpty()) { "Provision only on a fresh test installation" }
+                    val prepared = arguments.getString("prepared").toBoolean()
+                    if (!models.ready) models.importZip(Uri.fromFile(File(input, "int8.zip")), { false }, { _, _ -> })
+                    check(models.ready && models.verify())
+                    val created = mutableListOf<String>()
+                    fun create(stem: String): String {
+                        val profile = if (prepared) profiles.importProfile(Uri.fromFile(File(input, "$stem.zip")))
+                        else profiles.save("Device test " + stem, File(input, "$stem.txt")
+                            .readText().trim().removePrefix("\uFEFF"), Uri.fromFile(File(input, "$stem.mp3")), null)
+                        created.add(profile.id)
+                        if (prepared) {
+                            profiles.codes(profile) { error("Missing prepared conditioning in $stem.zip") }
+                        }
+                        return profile.id
+                    }
+                    try {
+                        val navigation = create("reference_02")
+                        val expressive = create("reference_03")
+                        check(navigation != expressive)
+                        profiles.select(expressive)
+                        check(profiles.active()?.id == expressive && models.ready)
+                        profiles.select(navigation)
+                        check(profiles.active()?.id == navigation)
+                        result.putString("navigation_voice", navigation + ":ja-JP")
+                        result.putString("expressive_voice", expressive + ":ja-JP")
+                        if (prepared) result.putString("conditioning", "verified caches for both imported profiles")
+                    } catch (error: Exception) {
+                        for (id in created.asReversed()) runCatching { profiles.delete(id) }
+                        throw error
+                    }
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+                "roundtrip" -> {
+                    val original = requireNotNull(profiles.active())
+                    val before = profiles.codes(original) { error("Reference tokens missing after synthesis") }
+                    val bundle = File(targetContext.cacheDir, "device-test-profile.zip")
+                    try {
+                        profiles.exportProfile(original.id, Uri.fromFile(bundle))
+                        val copy = profiles.importProfile(Uri.fromFile(bundle))
+                        try {
+                            check(copy.audioHash == original.audioHash && copy.transcript == original.transcript)
+                            check(profiles.codes(copy) { error("Imported conditioning cache miss") }.contentDeepEquals(before))
+                            profiles.select(copy.id)
+                            check(profiles.active()?.id == copy.id)
+                        } finally { profiles.select(original.id); profiles.delete(copy.id) }
+                    } finally { bundle.delete() }
+                    result.putString("roundtrip", "audio, transcript, voice selection and cached codebooks passed")
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+            }
+            val only = arguments.getString("cases").orEmpty().split(',').filter { it.isNotEmpty() && it != "all" }.toSet()
+            val threads = arguments.getString("threads", "4").toInt().also { require(it in 1..8) }
+            val spinMicros = arguments.getString("spinUs", "0").toInt().also { require(it in 0..1000) }
+            runMatrix(models.modelDir, input, File(input, "matrix.json"),
+                output, threads, only, { ReferenceAudio.decode(it) }, { ReferenceSignal.normalize(it) }, spinMicros) { line ->
+                Log.i("AnimeTTSBench", line)
+                sendStatus(1, Bundle().apply { putString("progress", line) })
+            }
+            result.putString("timings", File(output, "timings.csv").readText())
+            finish(Activity.RESULT_OK, result)
+        } catch (error: Exception) {
+            Log.e("AnimeTTSBench", "Benchmark failed", error)
+            result.putString("failure", error.toString())
+            finish(Activity.RESULT_CANCELED, result)
+        }
+    }
+}

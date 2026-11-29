@@ -1,0 +1,3012 @@
+{
+  "slow_prefill": {
+    "sha256": "e6682a7361bfc86efc7f3c6bfaad37a5249b63fddb2e88a5f54333fcbbc649a0",
+    "ir_version": 10,
+    "opsets": {
+      "ai.onnx": 18
+    },
+    "external_weights": [
+      "slow_prefill.onnx.data"
+    ],
+    "inputs": [
+      {
+        "name": "in_0",
+        "dtype": "INT64",
+        "shape": [
+          1,
+          11,
+          "T"
+        ]
+      },
+      {
+        "name": "in_1",
+        "dtype": "INT64",
+        "shape": [
+          "T"
+        ]
+      },
+      {
+        "name": "in_2",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_3",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_4",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_5",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_6",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_7",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_8",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_9",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_10",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_11",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_12",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_13",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_14",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_15",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_16",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_17",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_18",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_19",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_20",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_21",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_22",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_23",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_24",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_25",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_26",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_27",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_28",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_29",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_30",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_31",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_32",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_33",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_34",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_35",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_36",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_37",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_38",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_39",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_40",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_41",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_42",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_43",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_44",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_45",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_46",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_47",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_48",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_49",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_50",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_51",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_52",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_53",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_54",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_55",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_56",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      },
+      {
+        "name": "in_57",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          128
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "name": "linear_140",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          1,
+          155776
+        ]
+      },
+      {
+        "name": "slice_58",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          1,
+          1024
+        ]
+      },
+      {
+        "name": "cat",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_1",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_2",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_3",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_4",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_5",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_6",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_7",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_8",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_9",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_10",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_11",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_12",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_13",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_14",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_15",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_16",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_17",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_18",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_19",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_20",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_21",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_22",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_23",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_24",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_25",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_26",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_27",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_28",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_29",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_30",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_31",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_32",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_33",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_34",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_35",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_36",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_37",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_38",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_39",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_40",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_41",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_42",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_43",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_44",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_45",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_46",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_47",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_48",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_49",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_50",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_51",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_52",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_53",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_54",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      },
+      {
+        "name": "cat_55",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "T",
+          128
+        ]
+      }
+    ],
+    "operators": {
+      "Add": 263,
+      "And": 1,
+      "Cast": 144,
+      "Concat": 60,
+      "DequantizeLinear": 11,
+      "Div": 1,
+      "DynamicQuantizeLinear": 141,
+      "Expand": 60,
+      "Gather": 136,
+      "GatherND": 2,
+      "GreaterOrEqual": 1,
+      "LessOrEqual": 1,
+      "MatMul": 56,
+      "MatMulInteger": 141,
+      "Mul": 873,
+      "NonZero": 1,
+      "Not": 2,
+      "Pow": 56,
+      "Reciprocal": 113,
+      "ReduceMean": 113,
+      "ReduceSum": 2,
+      "Reshape": 283,
+      "ScatterND": 1,
+      "Shape": 2,
+      "Sigmoid": 28,
+      "Slice": 3,
+      "Softmax": 28,
+      "Split": 28,
+      "Sqrt": 113,
+      "Sub": 56,
+      "Transpose": 141,
+      "Unsqueeze": 182,
+      "Where": 2
+    }
+  },
+  "slow_decode": {
+    "sha256": "2d55fbebae941cd7cfa3239ef6ecdeda6180d5cfbd647f70713da15b25cf7378",
+    "ir_version": 10,
+    "opsets": {
+      "ai.onnx": 18
+    },
+    "external_weights": [
+      "slow_decode.onnx.data"
+    ],
+    "inputs": [
+      {
+        "name": "in_0",
+        "dtype": "INT64",
+        "shape": [
+          1,
+          11,
+          1
+        ]
+      },
+      {
+        "name": "in_1",
+        "dtype": "INT64",
+        "shape": [
+          1
+        ]
+      },
+      {
+        "name": "in_2",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_3",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_4",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_5",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_6",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_7",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_8",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_9",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_10",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_11",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_12",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_13",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_14",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_15",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_16",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_17",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_18",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_19",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_20",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_21",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_22",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_23",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_24",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_25",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_26",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_27",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_28",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_29",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_30",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_31",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_32",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_33",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_34",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_35",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_36",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_37",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_38",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_39",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_40",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_41",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_42",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_43",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_44",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_45",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_46",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_47",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_48",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_49",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_50",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_51",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_52",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_53",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_54",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_55",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_56",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      },
+      {
+        "name": "in_57",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          128
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "name": "linear_140",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          1,
+          155776
+        ]
+      },
+      {
+        "name": "slice_58",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          1,
+          1024
+        ]
+      },
+      {
+        "name": "cat",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_1",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_2",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_3",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_4",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_5",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_6",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_7",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_8",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_9",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_10",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_11",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_12",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_13",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_14",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_15",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_16",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_17",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_18",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_19",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_20",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_21",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_22",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_23",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_24",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_25",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_26",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_27",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_28",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_29",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_30",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_31",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_32",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_33",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_34",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_35",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_36",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_37",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_38",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_39",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_40",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_41",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_42",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_43",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_44",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_45",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_46",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_47",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_48",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_49",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_50",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_51",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_52",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_53",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_54",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      },
+      {
+        "name": "cat_55",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          128
+        ]
+      }
+    ],
+    "operators": {
+      "Add": 264,
+      "And": 1,
+      "Cast": 144,
+      "Concat": 142,
+      "DequantizeLinear": 11,
+      "Div": 1,
+      "DynamicQuantizeLinear": 141,
+      "Expand": 87,
+      "Gather": 136,
+      "GatherND": 2,
+      "GreaterOrEqual": 1,
+      "LessOrEqual": 1,
+      "MatMul": 56,
+      "MatMulInteger": 141,
+      "Mul": 873,
+      "NonZero": 1,
+      "Not": 2,
+      "Pow": 56,
+      "Reciprocal": 113,
+      "ReduceMean": 113,
+      "ReduceSum": 2,
+      "Reshape": 284,
+      "ScatterND": 1,
+      "Shape": 30,
+      "Sigmoid": 28,
+      "Slice": 57,
+      "Softmax": 28,
+      "Split": 28,
+      "Sqrt": 113,
+      "Squeeze": 1,
+      "Sub": 56,
+      "Transpose": 141,
+      "Unsqueeze": 182,
+      "Where": 29
+    }
+  },
+  "fast_prefill": {
+    "sha256": "c53c54d2ed80ceccbe5c49f2bc65cbed1655479cd4824b055f129c38f9450908",
+    "ir_version": 10,
+    "opsets": {
+      "ai.onnx": 18
+    },
+    "external_weights": [
+      "fast_prefill.onnx.data"
+    ],
+    "inputs": [
+      {
+        "name": "in_0",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          1,
+          1024
+        ]
+      },
+      {
+        "name": "in_1",
+        "dtype": "INT64",
+        "shape": [
+          1
+        ]
+      },
+      {
+        "name": "in_2",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          64
+        ]
+      },
+      {
+        "name": "in_3",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          64
+        ]
+      },
+      {
+        "name": "in_4",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          64
+        ]
+      },
+      {
+        "name": "in_5",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          64
+        ]
+      },
+      {
+        "name": "in_6",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          64
+        ]
+      },
+      {
+        "name": "in_7",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          64
+        ]
+      },
+      {
+        "name": "in_8",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          64
+        ]
+      },
+      {
+        "name": "in_9",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          0,
+          64
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "name": "linear_20",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          1,
+          4096
+        ]
+      },
+      {
+        "name": "cat",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          1,
+          64
+        ]
+      },
+      {
+        "name": "cat_1",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          1,
+          64
+        ]
+      },
+      {
+        "name": "cat_2",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          1,
+          64
+        ]
+      },
+      {
+        "name": "cat_3",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          1,
+          64
+        ]
+      },
+      {
+        "name": "cat_4",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          1,
+          64
+        ]
+      },
+      {
+        "name": "cat_5",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          1,
+          64
+        ]
+      },
+      {
+        "name": "cat_6",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          1,
+          64
+        ]
+      },
+      {
+        "name": "cat_7",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          1,
+          64
+        ]
+      }
+    ],
+    "operators": {
+      "Add": 29,
+      "Cast": 2,
+      "Concat": 8,
+      "Expand": 8,
+      "Gather": 18,
+      "GatherND": 2,
+      "MatMul": 29,
+      "Mul": 71,
+      "Not": 1,
+      "Reciprocal": 9,
+      "ReduceMean": 9,
+      "Reshape": 33,
+      "Sigmoid": 4,
+      "Slice": 1,
+      "Softmax": 4,
+      "Split": 4,
+      "Sqrt": 9,
+      "Sub": 8,
+      "Transpose": 20,
+      "Unsqueeze": 26,
+      "Where": 1
+    }
+  },
+  "fast_decode": {
+    "sha256": "96fe34447090023b590985ef340c6527221463f9f57e03779165841a0e524c3e",
+    "ir_version": 10,
+    "opsets": {
+      "ai.onnx": 18
+    },
+    "external_weights": [
+      "fast_decode.onnx.data"
+    ],
+    "inputs": [
+      {
+        "name": "in_0",
+        "dtype": "INT64",
+        "shape": [
+          1
+        ]
+      },
+      {
+        "name": "in_1",
+        "dtype": "INT64",
+        "shape": [
+          1
+        ]
+      },
+      {
+        "name": "in_2",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          64
+        ]
+      },
+      {
+        "name": "in_3",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          64
+        ]
+      },
+      {
+        "name": "in_4",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          64
+        ]
+      },
+      {
+        "name": "in_5",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          64
+        ]
+      },
+      {
+        "name": "in_6",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          64
+        ]
+      },
+      {
+        "name": "in_7",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          64
+        ]
+      },
+      {
+        "name": "in_8",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          64
+        ]
+      },
+      {
+        "name": "in_9",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P",
+          64
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "name": "linear_20",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          1,
+          4096
+        ]
+      },
+      {
+        "name": "cat",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          64
+        ]
+      },
+      {
+        "name": "cat_1",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          64
+        ]
+      },
+      {
+        "name": "cat_2",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          64
+        ]
+      },
+      {
+        "name": "cat_3",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          64
+        ]
+      },
+      {
+        "name": "cat_4",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          64
+        ]
+      },
+      {
+        "name": "cat_5",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          64
+        ]
+      },
+      {
+        "name": "cat_6",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          64
+        ]
+      },
+      {
+        "name": "cat_7",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          8,
+          "P + 1",
+          64
+        ]
+      }
+    ],
+    "operators": {
+      "Add": 30,
+      "Cast": 23,
+      "Concat": 17,
+      "DequantizeLinear": 1,
+      "DynamicQuantizeLinear": 17,
+      "Expand": 9,
+      "Gather": 19,
+      "GatherND": 2,
+      "MatMul": 8,
+      "MatMulInteger": 21,
+      "Mul": 113,
+      "Not": 1,
+      "Reciprocal": 9,
+      "ReduceMean": 9,
+      "Reshape": 35,
+      "Shape": 1,
+      "Sigmoid": 4,
+      "Slice": 1,
+      "Softmax": 4,
+      "Split": 4,
+      "Sqrt": 9,
+      "Squeeze": 1,
+      "Sub": 8,
+      "Transpose": 20,
+      "Unsqueeze": 26,
+      "Where": 1
+    }
+  },
+  "dac_encoder": {
+    "sha256": "86f484b86b2f29c2f6cc421e417d35e469f1c0cae00d18628c7c820db86d5abb",
+    "ir_version": 10,
+    "opsets": {
+      "ai.onnx": 20
+    },
+    "external_weights": [
+      "dac_encoder.onnx.data"
+    ],
+    "inputs": [
+      {
+        "name": "audio",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          1,
+          "S"
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "name": "indices",
+        "dtype": "INT64",
+        "shape": [
+          1,
+          10,
+          "CeilToInt((IntTrueDiv(CeilToInt((IntTrueDiv(CeilToInt((IntTrueDiv(CeilToInt((IntTrueDiv(CeilToInt((IntTrueDiv(CeilToInt((IntTrueDiv(CeilToInt((IntTrueDiv(CeilToInt((IntTrueDiv(2048*CeilToInt(IntTrueDiv(S, 2048)) - 1, 1)) + 1.0) - 2, 2)) + 1.0) - 4, 4)) + 1.0) - 8, 8)) + 1.0) - 8, 8)) + 1.0) - 1, 1)) + 1.0) - 2, 2)) + 1.0) - 2, 2)) + 1.0)"
+        ]
+      },
+      {
+        "name": "indices_lens",
+        "dtype": "INT64",
+        "shape": [
+          1
+        ]
+      }
+    ],
+    "operators": {
+      "Add": 183,
+      "And": 2,
+      "ArgMax": 10,
+      "Cast": 46,
+      "Ceil": 20,
+      "Clip": 13,
+      "Concat": 80,
+      "Conv": 53,
+      "Div": 45,
+      "Expand": 37,
+      "Gather": 61,
+      "GatherND": 2,
+      "Gelu": 2,
+      "GreaterOrEqual": 2,
+      "IsNaN": 12,
+      "LayerNormalization": 2,
+      "MatMul": 98,
+      "Mul": 350,
+      "Neg": 10,
+      "Pad": 35,
+      "Pow": 40,
+      "Range": 2,
+      "Reciprocal": 26,
+      "ReduceL2": 37,
+      "ReduceMean": 26,
+      "ReduceSum": 11,
+      "Reshape": 223,
+      "Shape": 13,
+      "Sigmoid": 12,
+      "Sin": 29,
+      "Slice": 36,
+      "Softmax": 12,
+      "Split": 12,
+      "Sqrt": 26,
+      "Squeeze": 1,
+      "Sub": 91,
+      "Transpose": 89,
+      "Trilu": 2,
+      "Unsqueeze": 87,
+      "Where": 14
+    }
+  },
+  "dac_decoder": {
+    "sha256": "a6beea569bcb7845a22d3bc81bcd19f5d2dee43c5c15341a0843a334eda7bdae",
+    "ir_version": 10,
+    "opsets": {
+      "ai.onnx": 18
+    },
+    "external_weights": [
+      "dac_decoder.onnx.data"
+    ],
+    "inputs": [
+      {
+        "name": "indices",
+        "dtype": "INT64",
+        "shape": [
+          1,
+          10,
+          "T"
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "name": "tanh",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          1,
+          "CeilToInt((IntTrueDiv(512*CeilToInt((IntTrueDiv(4*T - 1, 1)) + 1.0) - 1, 1)) + 1.0)"
+        ]
+      }
+    ],
+    "operators": {
+      "Add": 132,
+      "And": 1,
+      "Cast": 23,
+      "Ceil": 10,
+      "Clip": 3,
+      "Concat": 51,
+      "Conv": 38,
+      "ConvTranspose": 6,
+      "Div": 31,
+      "Erf": 2,
+      "Expand": 18,
+      "Gather": 56,
+      "GatherND": 1,
+      "GreaterOrEqual": 1,
+      "IsNaN": 8,
+      "LayerNormalization": 2,
+      "MatMul": 60,
+      "Mul": 258,
+      "Pad": 28,
+      "Pow": 29,
+      "Range": 2,
+      "Reciprocal": 17,
+      "ReduceL2": 29,
+      "ReduceMean": 17,
+      "Reshape": 154,
+      "ScatterElements": 1,
+      "ScatterND": 1,
+      "Shape": 15,
+      "Sigmoid": 8,
+      "Sin": 29,
+      "Slice": 32,
+      "Softmax": 8,
+      "Split": 8,
+      "Sqrt": 17,
+      "Squeeze": 5,
+      "Sub": 41,
+      "Tanh": 1,
+      "Transpose": 59,
+      "Trilu": 1,
+      "Unsqueeze": 52,
+      "Where": 9
+    }
+  }
+}

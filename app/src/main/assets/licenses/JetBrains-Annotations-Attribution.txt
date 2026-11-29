@@ -1,0 +1,6 @@
+IntelliJ IDEA Annotations 13.0
+Copyright JetBrains and contributors.
+https://central.sonatype.com/artifact/org.jetbrains/annotations/13.0
+
+This dependency is used by Kotlin and is licensed under the Apache License,
+Version 2.0. See AniTTS-Apache-2.0.txt for the full license text.

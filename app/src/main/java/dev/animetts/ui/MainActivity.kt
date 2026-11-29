@@ -1,0 +1,638 @@
+package dev.animetts.ui
+
+import android.app.Activity
+import android.app.ActivityManager
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.BatteryManager
+import android.os.Bundle
+import android.os.Debug
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.provider.OpenableColumns
+import android.speech.tts.TextToSpeech
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.View
+import android.widget.*
+import dev.animetts.engine.BackendId
+import dev.animetts.storage.VoiceProfile
+import dev.animetts.tts.BackendBenchmark
+import dev.animetts.tts.OfflineFallback
+import dev.animetts.tts.Runtime
+import dev.animetts.tts.languages
+import dev.animetts.tts.voiceId
+import org.json.JSONObject
+import java.io.File
+import java.util.Locale
+import java.util.concurrent.Executors
+
+class MainActivity : Activity() {
+    private val rt by lazy { Runtime.get(this) }
+    private lateinit var preview: Preview
+    private val io = Executors.newSingleThreadExecutor()
+    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var page: LinearLayout
+    private var screen = "Home"
+    private var testText = "300メートル先、左折してください。"
+    private var benchmarkText = BackendBenchmark.DEFAULT_SENTENCE
+    private var benchmarkStatus: TextView? = null
+    private var engineChoice: Button? = null
+    private var displayedRun: BackendBenchmark.State? = null
+    private var testSpeed = 100
+    private var testLanguage = 0
+    private var modelPage: BackendId? = null
+    private var pendingImport: BackendId? = null
+    private var samplePlayer: MediaPlayer? = null
+    private var sampleFocus: AudioFocusRequest? = null
+    private var temperature = 80
+    private var topP = 80
+    private var status = ""
+    private var statusView: TextView? = null
+    private var transferView: TextView? = null
+    private var editing = false
+    private var draftId: String? = null
+    private var draftName = ""
+    private var draftTranscript = ""
+    private var draftAudio: Uri? = null
+    private var draftImage: Uri? = null
+    private var draftTemperature = 80
+    private var draftTopP = 80
+    private var exportId: String? = null
+    private var busy = false
+    private var busyText = ""
+    private val accent = Color.rgb(158, 218, 205)
+    private val ink = Color.rgb(233, 243, 240)
+    private val quiet = Color.rgb(176, 193, 189)
+    private val bg = Color.rgb(17, 24, 25)
+    private val card = Color.rgb(30, 43, 43)
+    private val screens = listOf("Home", "Voices", "Test", "Models", "Settings")
+    private val updateTransfer = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed || screen != "Models") return
+            transferView?.text = ModelTransfer.message
+            if (ModelTransfer.busy) handler.postDelayed(this, 500) else render()
+        }
+    }
+    private val updateBenchmark = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed) return
+            val state = rt.benchmarkState
+            if (screen == "Settings") {
+                engineChoice?.isEnabled = !busy && !state.running
+                if (state.running) handler.postDelayed(this, 500)
+                return
+            }
+            if (screen != "Benchmark") return
+            val shown = displayedRun
+            if (!state.running || shown == null || state.voiceName != shown.voiceName || state.sentence != shown.sentence ||
+                state.results != shown.results || state.failures != shown.failures) {
+                render()
+            } else {
+                benchmarkStatus?.text = state.message
+                handler.postDelayed(this, 500)
+            }
+        }
+    }
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        screen = if (intent?.action == TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA || intent.getBooleanExtra("models", false)) "Models" else "Home"
+        if (state != null) {
+            screen = state.getString("screen") ?: screen
+            testText = state.getString("text") ?: testText
+            benchmarkText = state.getString("benchmarkText") ?: benchmarkText
+            testSpeed = state.getInt("speed", 100)
+            testLanguage = state.getInt("language")
+            modelPage = BackendId.values().firstOrNull { it.name == state.getString("modelPage") }
+            pendingImport = BackendId.values().firstOrNull { it.name == state.getString("pendingImport") }
+            temperature = state.getInt("temperature", 80); topP = state.getInt("topP", 80)
+            editing = state.getBoolean("editing"); draftId = state.getString("id")
+            draftName = state.getString("name") ?: ""; draftTranscript = state.getString("transcript") ?: ""
+            draftAudio = state.getString("audio")?.let(Uri::parse); draftImage = state.getString("image")?.let(Uri::parse)
+            draftTemperature = state.getInt("draftTemperature", 80); draftTopP = state.getInt("draftTopP", 80)
+            exportId = state.getString("exportId")
+        }
+        preview = Preview(applicationContext) { message ->
+            runOnUiThread { if (!isDestroyed) { status = message; statusView?.text = message + "\n" + rt.lastStats } }
+        }
+        render()
+    }
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putString("screen", screen); out.putString("text", testText); out.putInt("speed", testSpeed)
+        out.putString("benchmarkText", benchmarkText)
+        out.putInt("language", testLanguage); out.putInt("temperature", temperature); out.putInt("topP", topP)
+        out.putString("modelPage", modelPage?.name); out.putString("pendingImport", pendingImport?.name)
+        out.putBoolean("editing", editing); out.putString("id", draftId); out.putString("name", draftName)
+        out.putString("transcript", draftTranscript); out.putString("audio", draftAudio?.toString())
+        out.putString("image", draftImage?.toString()); out.putInt("draftTemperature", draftTemperature)
+        out.putInt("draftTopP", draftTopP); out.putString("exportId", exportId)
+    }
+    override fun onResume() { super.onResume(); if (::page.isInitialized && screen in listOf("Home", "Models", "Benchmark", "Settings")) render() }
+    override fun onPause() {
+        handler.removeCallbacks(updateTransfer); handler.removeCallbacks(updateBenchmark); stopSample(); super.onPause()
+    }
+    override fun onDestroy() {
+        handler.removeCallbacks(updateTransfer); handler.removeCallbacks(updateBenchmark)
+        stopSample(); preview.close(); io.shutdown(); super.onDestroy()
+    }
+    @Deprecated("Activity back navigation")
+    override fun onBackPressed() { if (screen == "Benchmark") navigate("Test") else super.onBackPressed() }
+
+    private fun dp(n: Int) = (n * resources.displayMetrics.density + 0.5f).toInt()
+    private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    private fun row() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    private fun shape(color: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(12).toFloat() }
+    private fun label(parent: LinearLayout, value: String, size: Int = 15, color: Int = quiet, bold: Boolean = false) =
+        TextView(this).also {
+            it.text = value; it.setTextColor(color); it.textSize = size.toFloat()
+            if (bold) it.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            it.setPadding(0, dp(4), 0, dp(6)); parent.addView(it)
+        }
+    private fun block(): LinearLayout = column().also {
+        it.background = shape(card); it.setPadding(dp(16), dp(12), dp(16), dp(12))
+        page.addView(it, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+    }
+    private fun button(parent: LinearLayout, name: String, enabled: Boolean = true, run: () -> Unit) =
+        Button(this).also {
+            it.text = name; it.isAllCaps = false; it.isEnabled = enabled
+            it.setOnClickListener { guarded(run) }
+            parent.addView(it)
+        }
+    private fun field(parent: LinearLayout, name: String, value: String, lines: Int, changed: (String) -> Unit) {
+        label(parent, name)
+        val edit = EditText(this).apply {
+            setSingleLine(lines == 1); minLines = lines; maxLines = if (lines > 1) 8 else 1
+            gravity = Gravity.TOP or Gravity.START; setText(value)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { changed(s.toString()) }
+                override fun afterTextChanged(s: Editable?) = Unit
+            })
+        }
+        parent.addView(edit)
+    }
+    private fun slider(parent: LinearLayout, name: String, value: Int, min: Int, max: Int, unit: String = "",
+                       display: (Int) -> String = { it.toString() }, changed: (Int) -> Unit) {
+        val caption = label(parent, "$name · ${display(value)}$unit")
+        parent.addView(SeekBar(this).apply {
+            this.min = min; this.max = max; progress = value
+            contentDescription = name
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onStartTrackingTouch(bar: SeekBar) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar) = Unit
+                override fun onProgressChanged(bar: SeekBar, v: Int, user: Boolean) {
+                    if (user) { caption.text = "$name · ${display(v)}$unit"; changed(v) }
+                }
+            })
+        })
+    }
+    private fun decimals(v: Int) = String.format(Locale.ROOT, "%.2f", v / 100.0)
+    private fun toggle(parent: LinearLayout, text: String, value: Boolean, action: (Boolean) -> Unit) {
+        parent.addView(Switch(this).apply {
+            this.text = text; isChecked = value; setPadding(0, dp(8), 0, dp(8))
+            setOnCheckedChangeListener { _, on -> action(on) }
+        })
+    }
+    private fun guarded(run: () -> Unit) {
+        try { run() } catch (e: Exception) { alert(e.message ?: e.javaClass.simpleName) }
+    }
+    private fun alert(message: String) { AlertDialog.Builder(this).setMessage(message).setPositiveButton("OK", null).show() }
+    private fun confirm(message: String, action: () -> Unit) {
+        AlertDialog.Builder(this).setMessage(message).setNegativeButton("Cancel", null)
+            .setPositiveButton("Delete") { _, _ -> guarded(action) }.show()
+    }
+    private fun background(label: String, run: () -> Unit, done: () -> Unit = {}) {
+        if (busy) return
+        busy = true; busyText = label; render()
+        io.execute {
+            val failure = runCatching(run).exceptionOrNull()
+            runOnUiThread {
+                if (!isDestroyed) {
+                    busy = false
+                    if (failure == null) done() else alert((failure.cause ?: failure).message ?: "Operation failed")
+                    render()
+                }
+            }
+        }
+    }
+    private fun navigate(name: String) { stopSample(); screen = name; render() }
+    private fun stopSample() {
+        samplePlayer?.release()
+        samplePlayer = null
+        sampleFocus?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }
+        sampleFocus = null
+    }
+    private fun playSample(file: File) {
+        require(file.isFile) { "This benchmark WAV is unavailable. Run the benchmark again." }
+        preview.stop()
+        stopSample()
+        val player = MediaPlayer()
+        samplePlayer = player
+        try {
+            val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+            val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                .setAudioAttributes(attributes)
+                .setOnAudioFocusChangeListener { change ->
+                    if (change < 0 && samplePlayer === player) stopSample()
+                }.build()
+            check(getSystemService(AudioManager::class.java).requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                "Audio playback is in use"
+            }
+            sampleFocus = focus
+            player.setAudioAttributes(attributes)
+            player.setDataSource(file.absolutePath)
+            player.setOnCompletionListener { if (samplePlayer === it) stopSample() }
+            player.setOnErrorListener { source, _, _ ->
+                if (samplePlayer === source) stopSample()
+                if (!isDestroyed) alert("Android could not play this benchmark WAV")
+                true
+            }
+            player.setOnPreparedListener { if (samplePlayer === it) it.start() }
+            player.prepareAsync()
+        } catch (e: Exception) { stopSample(); throw e }
+    }
+    private fun render() {
+        handler.removeCallbacks(updateTransfer)
+        handler.removeCallbacks(updateBenchmark)
+        statusView = null; transferView = null; benchmarkStatus = null; engineChoice = null
+        val root = column().apply { setBackgroundColor(bg); isFocusableInTouchMode = true }
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            @Suppress("DEPRECATION")
+            view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            insets
+        }
+        setContentView(root)
+        val scroll = ScrollView(this)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        page = column().apply { setPadding(dp(20), dp(14), dp(20), dp(20)); isFocusableInTouchMode = true }
+        scroll.addView(page)
+        label(page, if (screen == "Home") "Anime Voice" else if (screen == "Voices" && editing) "Voice profile" else screen,
+            30, ink, true)
+        if (busy) label(page, busyText, color = accent)
+        when (screen) {
+            "Home" -> home(); "Voices" -> voices(); "Test" -> test(); "Models" -> models()
+            "Benchmark" -> benchmark(); else -> settings()
+        }
+        val nav = row()
+        nav.setBackgroundColor(card); root.addView(nav)
+        for (name in screens) {
+            val item = TextView(this).apply {
+                text = name; gravity = Gravity.CENTER; textSize = 13f; setTextColor(if (name == screen) accent else quiet)
+                if (name == screen) setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+                isFocusable = true; setOnClickListener { navigate(name) }
+            }
+            nav.addView(item, LinearLayout.LayoutParams(0, dp(52), 1f))
+        }
+        root.requestApplyInsets()
+    }
+    private fun picture(parent: LinearLayout, file: File?) {
+        if (file == null) return
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, opts)
+        var sample = 1
+        while (maxOf(opts.outWidth, opts.outHeight) / sample > 512) sample *= 2
+        val bitmap = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return
+        val image = ImageView(this).apply { setImageBitmap(bitmap); scaleType = ImageView.ScaleType.CENTER_CROP; contentDescription = "Voice profile picture" }
+        parent.addView(image, LinearLayout.LayoutParams(dp(88), dp(88)))
+    }
+    private fun home() {
+        val profile = rt.profiles.active()
+        val ready = rt.models.ready
+        val voice = block()
+        label(voice, "Active voice", color = accent)
+        picture(voice, profile?.image)
+        label(voice, profile?.name ?: "Choose a reference voice", 22, ink, true)
+        button(voice, "Manage voice profiles") { navigate("Voices") }
+        val info = block()
+        label(info, if (ready && profile != null) "Ready offline" else "Setup required", 20, ink, true)
+        label(info, rt.backend.label + " · " + if (ready) "installed and verified" else "model required")
+        label(info, rt.provider)
+        button(info, "Android TTS settings") {
+            try { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
+            catch (_: android.content.ActivityNotFoundException) { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) }
+        }
+    }
+    private fun beginEdit(profile: VoiceProfile?) {
+        editing = true; draftId = profile?.id; draftName = profile?.name ?: ""; draftTranscript = profile?.transcript ?: ""
+        draftTemperature = ((profile?.settings?.optDouble("temperature", 0.8) ?: 0.8) * 100).toInt()
+        draftTopP = ((profile?.settings?.optDouble("topP", 0.8) ?: 0.8) * 100).toInt()
+        draftAudio = null; draftImage = null; render()
+    }
+    private fun voices() {
+        if (editing) {
+            val form = block()
+            field(form, "Voice name", draftName, 1) { draftName = it }
+            button(form, draftAudio?.let { "Audio · " + documentName(it) } ?: if (draftId == null) "Choose reference audio" else "Replace reference audio") { open(AUDIO, "audio/*") }
+            field(form, "Exact reference transcript", draftTranscript, 3) { draftTranscript = it }
+            button(form, "Load transcript from TXT") { open(TRANSCRIPT, "text/*") }
+            button(form, draftImage?.let { "Picture · " + documentName(it) } ?: "Choose profile picture") { open(IMAGE, "image/*") }
+            if (rt.backend == BackendId.FISH) {
+                slider(form, "Fish temperature", draftTemperature, 10, 150, display = ::decimals) { draftTemperature = it }
+                slider(form, "Fish top p", draftTopP, 10, 100, display = ::decimals) { draftTopP = it }
+            }
+            button(form, "Save voice", !busy) {
+                require(draftName.isNotBlank() && draftTranscript.isNotBlank()) { "Enter a name and the exact transcript" }
+                require(draftId != null || draftAudio != null) { "Choose a reference recording" }
+                val name = draftName; val transcript = draftTranscript; val audio = draftAudio; val image = draftImage; val id = draftId
+                val options = JSONObject().put("temperature", draftTemperature / 100.0).put("topP", draftTopP / 100.0)
+                background("Saving voice…", { rt.profiles.save(name, transcript, audio, image, id, options) }, { editing = false })
+            }
+            button(form, "Cancel", !busy) { editing = false; render() }
+            return
+        }
+        val actions = block()
+        button(actions, "Create voice", !busy) { beginEdit(null) }
+        button(actions, "Import voice profile", !busy) { open(IMPORT_PROFILE, "application/zip") }
+        val active = rt.profiles.active()?.id
+        for (profile in rt.profiles.list()) {
+            val item = block()
+            label(item, profile.name, 21, ink, true)
+            if (profile.id == active) label(item, "Active voice", color = accent)
+            val line = row(); item.addView(line)
+            button(line, "Preview") { preview.play("次の交差点を右折してください。", voiceId(profile.id, Locale.JAPAN), 1f) }
+            button(line, "Activate", profile.id != active) { rt.profiles.select(profile.id); render() }
+            val more = row(); item.addView(more)
+            button(more, "Edit", !busy) { beginEdit(profile) }
+            button(more, "Export", !busy) { exportId = profile.id; create(EXPORT_PROFILE, "application/zip", "voice-profile.zip") }
+            button(more, "Delete", !busy) { confirm("Delete ${profile.name} and its local audio cache?") {
+                background("Deleting voice…", { rt.deleteProfile(profile.id) })
+            } }
+        }
+        statusView = label(page, status)
+    }
+    private fun test() {
+        val box = block()
+        label(box, rt.profiles.active()?.name ?: "Select an active voice", 20, ink, true)
+        label(box, rt.backend.label, color = accent)
+        field(box, "Text to speak", testText, 3) { testText = it }
+        val supported = languages.filter { rt.supports(it) }
+        val locale = languages.getOrNull(testLanguage)?.takeIf { it in supported } ?: supported.first()
+        button(box, "Language · " + locale.displayLanguage, supported.size > 1) {
+            AlertDialog.Builder(this).setTitle("Language").setItems(supported.map { it.displayLanguage }.toTypedArray()) { _, i ->
+                testLanguage = languages.indexOf(supported[i]); render()
+            }.show()
+        }
+        slider(box, "Speech speed", testSpeed, 50, 200, "%") { testSpeed = it }
+        val fish = rt.backend == BackendId.FISH
+        if (fish) {
+            slider(box, "Temperature", temperature, 10, 150, display = ::decimals) { temperature = it }
+            slider(box, "Top p", topP, 10, 100, display = ::decimals) { topP = it }
+        }
+        val line = row(); box.addView(line)
+        button(line, "Generate and play") {
+            require(testText.isNotBlank() && testText.length <= TextToSpeech.getMaxSpeechInputLength()) { "Enter text within Android’s utterance length limit" }
+            preview.play(testText, voiceId(null, locale), testSpeed / 100f,
+                if (fish) temperature / 100f else null, if (fish) topP / 100f else null)
+        }
+        button(line, "Stop") { preview.stop(); status = "Stopped"; render() }
+        button(box, "Save last WAV") {
+            require(preview.last?.isFile == true) { "Generate and finish playing a preview first" }
+            create(EXPORT_WAV, "audio/wav", "anime-voice.wav")
+        }
+        statusView = label(box, listOf(status, rt.lastStats).filter { it.isNotEmpty() }.joinToString("\n"))
+        button(box, "Benchmark installed engines") { navigate("Benchmark") }
+    }
+
+    private fun benchmark() {
+        val state = rt.benchmarkState
+        displayedRun = state
+        val profile = rt.profiles.active()
+        val installed = BackendId.values().filter { rt.model(it).ready }
+        val setup = block()
+        label(setup, "Compare installed engines", 20, ink, true)
+        label(setup, if (installed.isEmpty()) "Install a model to benchmark it" else installed.joinToString("  ·  ") { it.label })
+        if (state.running) {
+            label(setup, state.voiceName, color = accent)
+            label(setup, state.sentence, color = ink)
+            benchmarkStatus = label(setup, state.message)
+            button(setup, "Cancel benchmark") { rt.cancelBenchmark(); render() }
+            handler.postDelayed(updateBenchmark, 500)
+        } else {
+            label(setup, profile?.let { "Active reference · ${it.name}" } ?: "Create or select a voice profile", color = accent)
+            if (profile != null) button(setup, "Play active reference") { playSample(profile.audio) }
+            button(setup, "Choose test sentence") {
+                AlertDialog.Builder(this).setTitle("Test sentence").setItems(arrayOf("Navigation", "Expressive")) { _, i ->
+                    benchmarkText = if (i == 0) BackendBenchmark.DEFAULT_SENTENCE else BackendBenchmark.EXPRESSIVE_SENTENCE
+                    render()
+                }.show()
+            }
+            field(setup, "Japanese text", benchmarkText, 2) { benchmarkText = it }
+            button(setup, "Run cold and warm passes", profile != null && installed.isNotEmpty() && !ModelTransfer.busy) {
+                require(benchmarkText.isNotBlank() && benchmarkText.length <= TextToSpeech.getMaxSpeechInputLength()) {
+                    "Enter a Japanese sentence within Android’s utterance length limit"
+                }
+                stopSample(); preview.stop()
+                rt.startBenchmark(benchmarkText, requireNotNull(profile).id); render()
+            }
+            benchmarkStatus = label(setup, state.message)
+        }
+        if (state.results.isNotEmpty() || state.failures.isNotEmpty()) {
+            val result = block()
+            label(result, "Results · ${state.voiceName}", 20, ink, true)
+            label(result, state.sentence)
+            for (failed in state.failures) label(result, "${failed.backendId.label} · ${failed.message}")
+        }
+        for (measure in state.results) {
+            val item = block()
+            label(item, measure.backendId.label, 20, ink, true)
+            label(item, "${measure.provider} · ${measure.modelBytes / 1048576} MiB model")
+            for ((title, pass) in listOf("Cold" to measure.cold, "Warm" to measure.warm)) {
+                label(item, title, 17, ink, true)
+                label(item, "First PCM · ${pass.firstPcmMs} ms\nTotal · ${pass.totalMs} ms\nPreparation · ${pass.preparationMs} ms\nSynthesis · ${pass.synthesisMs} ms")
+                label(item, String.format(Locale.ROOT, "Audio · %.2f s   RTF · %.2f", pass.durationSeconds, pass.realTimeFactor))
+                if (pass.peakPssKiB > 0) label(item, "Peak process PSS · ${pass.peakPssKiB / 1024} MiB")
+                button(item, "Play " + title.lowercase(Locale.ROOT) + " WAV", !state.running && pass.output.isFile) { playSample(pass.output) }
+            }
+        }
+        if (!state.running && (profile != null || state.results.isNotEmpty())) button(page, "Stop playback") { stopSample() }
+    }
+    private fun models() {
+        val item = block()
+        val id = modelPage ?: rt.backend
+        val model = rt.model(id)
+        button(item, id.label) { chooseBackend("Manage a model", id) { modelPage = it; render() } }
+        label(item, when (id) {
+            BackendId.FISH -> "INT8 slow transformer · FP32 fast transformer and DAC"
+            BackendId.POCKET -> "Experimental · Japanese 6-layer Q8 · GGUF"
+            BackendId.QWEN -> "Japanese · Q4 GGUF backbone and Q8/Q4 codec · CPU"
+        })
+        val ready = model.ready
+        label(item, if (ready) "Verified installation" else "Installation required", color = accent)
+        label(item, "${model.installedBytes / 1048576} MiB stored · ${model.totalBytes / 1048576} MiB model")
+        val active = ModelTransfer.busy
+        transferView = label(item, ModelTransfer.message)
+        button(item, "Download or resume", !active && !ready) { transfer(id, "download") }
+        button(item, "Import local directory", !active && !ready) {
+            pendingImport = id
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), MODEL_DIR)
+        }
+        button(item, "Import local ZIP", !active && !ready) { pendingImport = id; open(MODEL_ZIP, "application/zip") }
+        button(item, "Verify all file hashes", !active && model.installedBytes > 0) { transfer(id, "verify") }
+        if (active) {
+            button(item, "Cancel transfer") { ModelTransfer.cancel() }
+            handler.postDelayed(updateTransfer, 500)
+        }
+        button(item, "Delete model files", !active && !busy && model.installedBytes > 0) {
+            confirm("Delete installed and partial files for ${id.label}? Voice profiles are stored separately.") {
+                background("Deleting files…", { rt.deleteModel(id); ModelTransfer.clearResult() })
+            }
+        }
+        label(item, when (id) {
+            BackendId.FISH -> "Fish Audio S1-mini and the crobs808 ONNX conversion are licensed under CC BY-NC-SA 4.0."
+            BackendId.POCKET -> "Japanese model by takuma104, adapted from Kyutai Pocket TTS. Model license · CC BY 4.0."
+            BackendId.QWEN -> "Qwen3-TTS 0.6B Base by the Qwen team, converted to GGUF by BricksDisplay. Model license · Apache 2.0."
+        })
+        button(item, "Third-party licenses") {
+            val paths = assets.list("licenses").orEmpty()
+            AlertDialog.Builder(this).setTitle("Third-party licenses").setItems(paths) { _, index ->
+                val text = assets.open("licenses/" + paths[index]).bufferedReader().use { it.readText() }
+                val content = TextView(this).apply { setPadding(dp(16), dp(8), dp(16), dp(8)); this.text = text; textSize = 13f }
+                AlertDialog.Builder(this).setTitle(paths[index]).setView(ScrollView(this).apply { addView(content) })
+                    .setPositiveButton("Close", null).show()
+            }.show()
+        }
+    }
+    private fun chooseBackend(title: String, current: BackendId, ids: List<BackendId> = BackendId.entries,
+                              select: (BackendId) -> Unit) {
+        AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(ids.map { it.label }.toTypedArray(), ids.indexOf(current)) { dialog, i ->
+            dialog.dismiss(); guarded { select(ids[i]) }
+        }.setNegativeButton("Cancel", null).show()
+    }
+    private fun transfer(id: BackendId, op: String, uri: Uri? = null) { ModelTransfer.start(this, op, uri, id); render() }
+    private fun settings() {
+        val options = rt.prefs
+        val compute = block()
+        label(compute, "AI engine", 20, ink, true)
+        val benchmarkRunning = rt.benchmarkState.running
+        engineChoice = button(compute, rt.backend.label, !busy && !benchmarkRunning) {
+            val installed = BackendId.entries.filter { rt.model(it).ready &&
+                (it == BackendId.FISH || android.os.Build.SUPPORTED_ABIS.firstOrNull() == "arm64-v8a") }
+            if (installed.isEmpty()) {
+                AlertDialog.Builder(this).setMessage("Install a compatible model before selecting an engine.")
+                    .setPositiveButton("Open Models") { _, _ -> navigate("Models") }
+                    .setNegativeButton("Cancel", null).show()
+                return@button
+            }
+            chooseBackend("Active synthesis engine", rt.backend, installed) { id ->
+                if (id != rt.backend) {
+                    stopSample(); preview.stop()
+                    status = ""
+                    background("Switching engine…", { rt.selectBackend(id) }, { modelPage = id })
+                }
+            }
+        }
+        if (benchmarkRunning) handler.postDelayed(updateBenchmark, 500)
+        label(compute, rt.provider)
+        slider(compute, "CPU threads", options.threads, 1, 8) { options.data.edit().putInt("threads", it).apply() }
+        toggle(compute, "Preload model on service start", options.preload) {
+            options.data.edit().putBoolean("preload", it).apply()
+            if (it && rt.models.ready) rt.preload() else rt.release()
+        }
+        val cache = block()
+        label(cache, "Speech cache", 20, ink, true)
+        slider(cache, "Storage limit", options.cacheMb, 0, 1024, " MiB") {
+            options.data.edit().putInt("cacheMb", it).apply()
+            rt.trimCache()
+        }
+        button(cache, "Clear generated speech cache", !busy) { background("Clearing cache…", { rt.clearCache() }) }
+        val fallback = block()
+        label(fallback, "Offline fallback", 20, ink, true)
+        button(fallback, options.fallback.ifEmpty { "Disabled" }) {
+            val packages = listOf("") + OfflineFallback.installed(this)
+            AlertDialog.Builder(this).setTitle("Offline engine").setItems(packages.map { it.ifEmpty { "Disabled" } }.toTypedArray()) { _, i ->
+                options.data.edit().putString("fallback", packages[i]).apply(); render()
+            }.show()
+        }
+        slider(fallback, "First-audio deadline", options.thresholdMs / 250, 1, 120, " ms", { (it * 250).toString() }) {
+            options.data.edit().putInt("thresholdMs", it * 250).apply()
+        }
+        val diag = block()
+        label(diag, "Device measurements", 20, ink, true)
+        val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val temp = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+        val capacity = getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        val current = getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+        val mem = ActivityManager.MemoryInfo().also { getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
+        label(diag, "Process PSS · ${Debug.getPss() / 1024} MiB\nDevice RAM available · ${mem.availMem / 1048576} MiB")
+        label(diag, "Battery · ${capacity}% · " + if (temp < 0) "temperature unavailable" else "${temp / 10.0} °C")
+        if (current != Int.MIN_VALUE) label(diag, "Device battery current · ${current / 1000} mA")
+        val thermal = getSystemService(PowerManager::class.java).currentThermalStatus
+        label(diag, "Thermal status · " + listOf("normal", "light", "moderate", "severe", "critical", "emergency", "shutdown").getOrElse(thermal) { "unknown" })
+        label(diag, rt.lastStats)
+        button(diag, "Benchmark installed engines") { navigate("Benchmark") }
+        button(diag, "Refresh measurements") { render() }
+        toggle(diag, "Log timing locally", options.logging) { options.data.edit().putBoolean("logging", it).apply() }
+        button(diag, "Delete timing log") { rt.clearLogs(); Toast.makeText(this, "Timing log cleared", Toast.LENGTH_SHORT).show() }
+    }
+    private fun open(code: Int, mime: String) {
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime), code)
+    }
+    private fun create(code: Int, mime: String, name: String) {
+        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime)
+            .putExtra(Intent.EXTRA_TITLE, name), code)
+    }
+    private fun documentName(uri: Uri) = runCatching {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+    }.getOrNull() ?: "selected"
+    @Deprecated("Storage Access Framework activity results")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        super.onActivityResult(code, result, data)
+        val uri = data?.data ?: return
+        if (result != RESULT_OK) return
+        guarded {
+            when (code) {
+                AUDIO -> { draftAudio = uri; render() }
+                IMAGE -> { draftImage = uri; render() }
+                TRANSCRIPT -> {
+                    var text = ""
+                    background("Reading transcript…", {
+                        contentResolver.openInputStream(uri)!!.bufferedReader(Charsets.UTF_8).use { reader ->
+                            val buffer = CharArray(65537)
+                            var n = 0
+                            while (n < buffer.size) { val count = reader.read(buffer, n, buffer.size - n); if (count < 0) break; n += count }
+                            require(n < buffer.size) { "Reference transcript is too large" }
+                            text = String(buffer, 0, n).removePrefix("\uFEFF").trimEnd('\r', '\n')
+                        }
+                    }, { draftTranscript = text })
+                }
+                MODEL_ZIP, MODEL_DIR -> {
+                    val target = requireNotNull(pendingImport) { "Select the model and start the import again" }
+                    pendingImport = null
+                    transfer(target, if (code == MODEL_ZIP) "zip" else "directory", uri)
+                }
+                IMPORT_PROFILE -> background("Importing profile…", { rt.profiles.importProfile(uri) })
+                EXPORT_PROFILE -> {
+                    val id = requireNotNull(exportId)
+                    background("Exporting profile…", { rt.profiles.exportProfile(id, uri) })
+                }
+                EXPORT_WAV -> {
+                    val file = requireNotNull(preview.last)
+                    background("Saving WAV…", {
+                        file.inputStream().use { input -> contentResolver.openOutputStream(uri, "wt")!!.use { input.copyTo(it) } }
+                    })
+                }
+            }
+        }
+    }
+    private companion object {
+        const val AUDIO = 10; const val IMAGE = 11; const val TRANSCRIPT = 12; const val MODEL_DIR = 13
+        const val MODEL_ZIP = 14; const val IMPORT_PROFILE = 15; const val EXPORT_PROFILE = 16; const val EXPORT_WAV = 17
+    }
+}

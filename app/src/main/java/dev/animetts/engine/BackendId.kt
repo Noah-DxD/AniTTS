@@ -1,0 +1,16 @@
+package dev.animetts.engine
+
+enum class BackendId(
+    val label: String,
+    val sampleRate: Int,
+    val cacheKey: String,
+    val manifest: String,
+    val modelFolder: String,
+    val archiveFolder: String
+) {
+    FISH("Fish Audio S1-mini", FishEngine.SAMPLE_RATE, "s1mini-d4190d8-v1", "model-int8.json", "models", "int8"),
+    POCKET("Pocket TTS Japanese (experimental)", 24000, "pocket-ja-91b310e-raw24k-v2",
+        "model-pocket.json", "models-pocket", "pocket"),
+    QWEN("Qwen3-TTS 0.6B (experimental)", 24000, "qwen3-tts-9e8a80c-raw24k-v1",
+        "model-qwen.json", "models-qwen", "qwen")
+}

@@ -1,0 +1,17 @@
+Pocket TTS Japanese six-layer model, GGUF Q8
+Model adaptation by takuma104 from Pocket TTS by Kyutai.
+https://github.com/takuma104/pocket-tts-ja
+https://huggingface.co/takuma104/pocket-tts-ja-cc
+https://github.com/kyutai-labs/pocket-tts
+
+GGUF conversion and quantization by BricksDisplay, revision 91b310ef9615d6ae585b38ef67a9e9e9a0f0a42d.
+https://huggingface.co/BricksDisplay/Pocket-TTS-ja-GGUF
+Model license: Creative Commons Attribution 4.0 International. See Pocket-CC-BY-4.0.txt.
+The model publisher also describes use restrictions involving consent, impersonation,
+deception and harmful use. See the Japanese model card for the applicable terms.
+The application downloads the model files separately. Anime Voice provides a JNI bridge and Japanese text preprocessing.
+
+codec.cpp 0.1.0 and bundled llama.cpp/ggml native runtime
+https://github.com/mybigday/codec.cpp/tree/c82abc2498bd5931289e6719548310032887c647
+https://github.com/ggml-org/llama.cpp
+MIT. See codec.cpp-MIT.txt and llama.cpp-MIT.txt.

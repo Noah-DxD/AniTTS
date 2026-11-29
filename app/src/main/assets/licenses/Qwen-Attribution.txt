@@ -1,0 +1,10 @@
+Qwen3-TTS-12Hz-0.6B-Base
+Copyright Qwen Team, Alibaba Group.
+https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base
+
+GGUF conversion and quantization by BricksDisplay, revision 9e8a80cfb3b3ecf273e3f4f6ae6f634c88d5787b.
+https://huggingface.co/BricksDisplay/Qwen3-TTS-12Hz-0.6B-GGUF
+Model license: Apache License 2.0. See AniTTS-Apache-2.0.txt for the license text.
+The application installs the model files separately.
+The experimental Android integration uses codec.cpp. The model format is GGUF.
+It is a separate conversion of Qwen's Base model from the Google LiteRT-LM bundle.

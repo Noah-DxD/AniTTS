@@ -1,0 +1,43 @@
+name: Android build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK components
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.1.13356709'
+      - name: Build and stage the ARM64 native bridge
+        shell: pwsh
+        run: |
+          $ndk = "$env:ANDROID_HOME/ndk/28.1.13356709"
+          ./experiments/pocket/fetch.ps1 -RuntimeOnly
+          ./experiments/pocket/build-native.ps1 -Ndk $ndk
+          ./experiments/pocket/package-native.ps1 -Ndk $ndk
+      - name: Fetch tokenizer fixtures for parity tests
+        shell: pwsh
+        run: ./tools/fetch-int8.ps1 -TokenizerOnly
+      - name: Test and build APKs
+        env:
+          FISH_MODEL_DIR: ${{ github.workspace }}/.work/model
+        run: |
+          bash gradlew --no-daemon :app:testDebugUnitTest :benchmark:test :probe:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease
+      - name: Verify ARM64 APK contents
+        shell: pwsh
+        run: ./tools/verify-apk.ps1 -Apk app/build/outputs/apk/release/app-release-unsigned.apk

@@ -1,0 +1,9 @@
+{
+  "repo": "BricksDisplay/Qwen3-TTS-12Hz-0.6B-GGUF",
+  "revision": "9e8a80cfb3b3ecf273e3f4f6ae6f634c88d5787b",
+  "path": "",
+  "files": [
+    {"name": "qwen3-tts-0.6b-q4_0.gguf", "bytes": 381561568, "sha256": "8a6b644bafd7b3b95b6e9b0125d72de87626770ad559ab9b1f788ac867718679"},
+    {"name": "codec-q8_0-lm-q4_k_m.gguf", "bytes": 682225408, "sha256": "1689a633900cf5ceb3ed1c743350510b4acd0f87aa059c434c5bd8d48fa6b5c9"}
+  ]
+}

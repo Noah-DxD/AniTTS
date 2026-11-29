@@ -1,0 +1,23 @@
+plugins {
+    id 'org.jetbrains.kotlin.jvm'
+    id 'application'
+}
+kotlin { jvmToolchain(17) }
+sourceSets.main.kotlin.srcDir '../app/src/main/java/dev/animetts/engine'
+sourceSets.main.kotlin.srcDir '../tools/benchmark-common'
+sourceSets.main.kotlin.srcDir '../app/src/main/java/dev/animetts/storage'
+sourceSets.main.kotlin.exclude { element ->
+    element.file.parentFile.name == 'pocket' ||
+    element.file.name in ['BackendAdapters.kt', 'InferenceBackend.kt'] ||
+    (element.file.parentFile.name == 'storage' && element.file.name.endsWith('.kt') &&
+        !(element.file.name in ['ReferenceSignal.kt', 'ReferenceTokens.kt', 'ProfileBundle.kt', 'ModelPack.kt', 'StorageIO.kt']))
+}
+application {
+    mainClass = 'dev.animetts.benchmark.MainKt'
+    applicationDefaultJvmArgs = ['-Xmx2400m', '-XX:MaxDirectMemorySize=2g']
+}
+dependencies {
+    implementation "com.microsoft.onnxruntime:onnxruntime:${rootProject.ext.ortVersion}"
+    implementation 'org.json:json:20240303'
+    testImplementation 'junit:junit:4.13.2'
+}

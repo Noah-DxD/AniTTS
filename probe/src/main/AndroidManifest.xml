@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <package android:name="dev.animetts" />
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+    </queries>
+    <application android:allowBackup="false" android:label="Anime TTS device test" />
+    <instrumentation android:name=".TtsProbe" android:targetPackage="dev.animetts.probe"
+        android:label="Offline TTS client test" />
+</manifest>

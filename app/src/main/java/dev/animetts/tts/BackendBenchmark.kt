@@ -1,0 +1,226 @@
+package dev.animetts.tts
+
+import android.os.Debug
+import android.os.SystemClock
+import dev.animetts.engine.BackendId
+import dev.animetts.engine.GenerationSettings
+import dev.animetts.engine.InferenceBackend
+import dev.animetts.engine.VoiceCondition
+import dev.animetts.storage.ProfileStore
+import dev.animetts.storage.VoiceProfile
+import java.io.Closeable
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.Locale
+import java.util.concurrent.CancellationException
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+
+/** Called on Runtime's inference worker. Measurements bypass generated-speech cache and fallback. */
+internal object BackendBenchmark {
+    const val DEFAULT_SENTENCE = "三百二十メートル先、次の信号を右折してください。"
+    const val EXPRESSIVE_SENTENCE = "わあ、夕焼けがきれいですね！明日も一緒に散歩しましょう。"
+
+    data class Target(val id: BackendId, val modelBytes: Long)
+
+    data class Pass(
+        val firstPcmMs: Long,
+        val totalMs: Long,
+        val preparationMs: Long,
+        val synthesisMs: Long,
+        val durationSeconds: Double,
+        val peakPssKiB: Long,
+        val output: File
+    ) {
+        val realTimeFactor: Double get() = synthesisMs / 1000.0 / durationSeconds
+    }
+
+    data class Measurement(
+        val backendId: BackendId,
+        val provider: String,
+        val modelBytes: Long,
+        val cold: Pass,
+        val warm: Pass
+    )
+
+    data class Failure(val backendId: BackendId, val message: String)
+
+    data class State(
+        val running: Boolean = false,
+        val message: String = "Ready",
+        val results: List<Measurement> = emptyList(),
+        val sentence: String = DEFAULT_SENTENCE,
+        val voiceName: String = "",
+        val failures: List<Failure> = emptyList()
+    )
+
+    fun run(
+        text: String,
+        profile: VoiceProfile,
+        store: ProfileStore,
+        backends: List<Target>,
+        outputDir: File,
+        settings: GenerationSettings,
+        load: (BackendId) -> InferenceBackend,
+        unload: () -> Unit,
+        cancelled: () -> Boolean,
+        onState: (State) -> Unit
+    ): State {
+        val measurements = mutableListOf<Measurement>()
+        val failures = mutableListOf<Failure>()
+        fun publish(running: Boolean, message: String) =
+            State(running, message, measurements.toList(), text, profile.name, failures.toList()).also(onState)
+
+        try {
+            require(text.isNotBlank()) { "Enter a benchmark sentence" }
+            require(backends.isNotEmpty()) { "Install a speech backend first" }
+            check(outputDir.isDirectory || outputDir.mkdirs()) { "Cannot create benchmark output directory" }
+            checkActive(cancelled)
+            unload()
+            for (target in backends) {
+                checkActive(cancelled)
+                val id = target.id
+                try {
+                    lateinit var backend: InferenceBackend
+                    lateinit var voice: VoiceCondition
+                    val name = id.name.lowercase(Locale.ROOT)
+                    publish(true, "${id.label} · Cold synthesis")
+                    val cold = measure(
+                        File(outputDir, "$name-cold.wav"), id.sampleRate, includePreparation = true, cancelled = cancelled,
+                        prepare = {
+                            backend = load(id)
+                            check(backend.id == id) { "Loaded the wrong speech backend" }
+                            voice = backend.prepare(profile, store, cancelled)
+                            backend.preload(cancelled)
+                        },
+                        synthesize = { backend.synthesize(text, voice, settings, cancelled, it) }
+                    )
+                    publish(true, "${id.label} · Warm synthesis")
+                    val warm = measure(
+                        File(outputDir, "$name-warm.wav"), id.sampleRate, includePreparation = false, cancelled = cancelled,
+                        prepare = {
+                            backend.warm(voice, cancelled)
+                        },
+                        synthesize = { backend.synthesize(text, voice, settings, cancelled, it) }
+                    )
+                    measurements.add(Measurement(id, backend.provider, target.modelBytes, cold, warm))
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    checkActive(cancelled)
+                    failures.add(Failure(id, error.message ?: error.javaClass.simpleName))
+                } catch (_: OutOfMemoryError) {
+                    failures.add(Failure(id, "Insufficient memory for this backend"))
+                } catch (_: LinkageError) {
+                    failures.add(Failure(id, "Could not load this inference runtime"))
+                } finally {
+                    unload()
+                }
+                publish(true, "${id.label} · Finished")
+            }
+            checkActive(cancelled)
+            val summary = when {
+                failures.isEmpty() -> "Benchmark complete"
+                measurements.isEmpty() -> "All benchmark runs failed"
+                else -> "Benchmark complete with errors"
+            }
+            return publish(false, summary)
+        } catch (_: CancellationException) {
+            return publish(false, "Benchmark cancelled")
+        } catch (error: Exception) {
+            return publish(false, error.message ?: "Benchmark stopped")
+        }
+    }
+
+    private fun measure(
+        output: File,
+        sampleRate: Int,
+        includePreparation: Boolean,
+        cancelled: () -> Boolean,
+        prepare: () -> Unit,
+        synthesize: ((ShortArray) -> Unit) -> Unit
+    ): Pass = PeakPss().use { pss ->
+        val temp = File.createTempFile(output.nameWithoutExtension, ".partial", output.parentFile)
+        try {
+            val converter = RateConverter(100)
+            var first: Long? = null
+            var sampleCount = 0L
+            val prepareMs: Long
+            val synthesisMs: Long
+            RandomAccessFile(temp, "rw").use { wav ->
+                wav.seek(44)
+                val started = SystemClock.elapsedRealtime()
+                prepare()
+                checkActive(cancelled)
+                val synthesisStart = SystemClock.elapsedRealtime()
+                prepareMs = synthesisStart - started
+                val timedFrom = if (includePreparation) started else synthesisStart
+                synthesize { pcm ->
+                    checkActive(cancelled)
+                    if (pcm.isNotEmpty()) {
+                        if (first == null) first = SystemClock.elapsedRealtime() - timedFrom
+                        wav.write(converter.convert(pcm))
+                        sampleCount += pcm.size
+                    }
+                }
+                synthesisMs = SystemClock.elapsedRealtime() - synthesisStart
+                checkActive(cancelled)
+                check(sampleCount > 0L) { "The backend returned no PCM" }
+                writeHeader(wav, sampleRate, sampleCount)
+            }
+            checkActive(cancelled)
+            Files.move(temp.toPath(), output.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            val totalMs = if (includePreparation) prepareMs + synthesisMs else synthesisMs
+            Pass(checkNotNull(first), totalMs, prepareMs, synthesisMs, sampleCount.toDouble() / sampleRate,
+                pss.readPeak(), output)
+        } finally {
+            temp.delete()
+        }
+    }
+
+    private fun writeHeader(wav: RandomAccessFile, sampleRate: Int, sampleCount: Long) {
+        val pcmBytes = sampleCount * 2
+        require(pcmBytes <= Int.MAX_VALUE - 36L) { "Benchmark WAV exceeds the supported RIFF size" }
+        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+        header.put("RIFF".toByteArray(Charsets.US_ASCII)).putInt(36 + pcmBytes.toInt())
+        header.put("WAVEfmt ".toByteArray(Charsets.US_ASCII)).putInt(16).putShort(1).putShort(1)
+        header.putInt(sampleRate).putInt(sampleRate * 2).putShort(2).putShort(16)
+        header.put("data".toByteArray(Charsets.US_ASCII)).putInt(pcmBytes.toInt())
+        wav.seek(0)
+        wav.write(header.array())
+    }
+
+    private fun checkActive(cancelled: () -> Boolean) {
+        if (cancelled() || Thread.currentThread().isInterrupted) {
+            throw CancellationException("Benchmark cancelled")
+        }
+    }
+
+    /** Samples whole-process proportional set size during load, conditioning and synthesis. */
+    private class PeakPss : Closeable {
+        private val peak = AtomicLong(Debug.getPss())
+        private val sampler = Executors.newSingleThreadScheduledExecutor()
+
+        init {
+            sampler.scheduleWithFixedDelay({ sample() }, 250, 250, TimeUnit.MILLISECONDS)
+        }
+
+        private fun sample() {
+            peak.accumulateAndGet(Debug.getPss(), ::maxOf)
+        }
+
+        fun readPeak(): Long {
+            sample()
+            return peak.get()
+        }
+
+        override fun close() {
+            sampler.shutdownNow()
+        }
+    }
+}

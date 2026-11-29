@@ -1,0 +1,20 @@
+Fish Audio S1-mini model and tokenizer
+Copyright Fish Audio and contributors. Model weights licensed under Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International.
+Original: https://huggingface.co/fishaudio/s1-mini
+INT8 ONNX adaptation published by crobs808: https://huggingface.co/crobs808/voicex-s1mini-onnx
+Conversion revision: d4190d8a5741586f4e4253ff358e8d5e90c33bb5
+The APK runs this conversion and downloads model files separately. The conversion includes quantization and export of the neural networks. This project did not train or modify the distributed weights.
+License: https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+Fish Speech inference and tokenizer implementation
+Fish Audio and contributors. Android/Kotlin implementation adapted from the Python S1 inference behavior.
+Source revision: https://github.com/fishaudio/fish-speech/tree/d3df50503b36314a964f66cac1af1e19e95bcfa3
+See Fish-Speech-Apache-2.0.txt.
+
+ONNX Runtime 1.27.0
+Copyright Microsoft Corporation. See ONNX-Runtime-MIT.txt and ThirdPartyNotices.txt.
+https://onnxruntime.ai/
+
+Kotlin 1.9.25
+Copyright JetBrains and contributors. See the Kotlin license, copyright and notice files.
+https://github.com/JetBrains/kotlin/tree/v1.9.25

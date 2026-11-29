@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.png binary
+app/src/main/assets/licenses/** -text -whitespace
+docs/licenses/** -text -whitespace

@@ -1,0 +1,11 @@
+AniTTS (Anime Voice)
+Copyright 2026 AniTTS contributors
+
+The Fish S1-mini Kotlin implementation is adapted from the behavior of
+Fish Speech by Fish Audio and contributors. The reference implementation
+is revision d3df50503b36314a964f66cac1af1e19e95bcfa3, licensed under the
+Apache License, Version 2.0. Its license and attribution appear under
+app/src/main/assets/licenses/ in the source and assets/licenses/ in the APK.
+
+See THIRD_PARTY_NOTICES.md for runtime components and separately obtained
+model terms.

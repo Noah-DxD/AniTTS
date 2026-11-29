@@ -1,0 +1,77 @@
+{
+  "repo": "crobs808/voicex-s1mini-onnx",
+  "revision": "d4190d8a5741586f4e4253ff358e8d5e90c33bb5",
+  "path": "int8",
+  "files": [
+    {
+      "name": "dac_decoder.onnx",
+      "bytes": 2903379,
+      "sha256": "a6beea569bcb7845a22d3bc81bcd19f5d2dee43c5c15341a0843a334eda7bdae"
+    },
+    {
+      "name": "dac_decoder.onnx.data",
+      "bytes": 779616256,
+      "sha256": "7341235f053e84284ecd7902eb643dd45eefe17d04fb69af92bb184b2b6a579a"
+    },
+    {
+      "name": "dac_encoder.onnx",
+      "bytes": 5068071,
+      "sha256": "86f484b86b2f29c2f6cc421e417d35e469f1c0cae00d18628c7c820db86d5abb"
+    },
+    {
+      "name": "dac_encoder.onnx.data",
+      "bytes": 913113088,
+      "sha256": "5a52684161bbb0669b44c0c5d8f07d1da01838b860d83991437a0aea877010e5"
+    },
+    {
+      "name": "fast_decode.onnx",
+      "bytes": 414977,
+      "sha256": "96fe34447090023b590985ef340c6527221463f9f57e03779165841a0e524c3e"
+    },
+    {
+      "name": "fast_decode.onnx.data",
+      "bytes": 75502848,
+      "sha256": "92393257fcd395aa4b8486155646710ed2627745353b5e0e468d50da405bdc0a"
+    },
+    {
+      "name": "fast_prefill.onnx",
+      "bytes": 412534,
+      "sha256": "c53c54d2ed80ceccbe5c49f2bc65cbed1655479cd4824b055f129c38f9450908"
+    },
+    {
+      "name": "fast_prefill.onnx.data",
+      "bytes": 234946560,
+      "sha256": "97917527fd22c68c2f5558e0049946823a7c2f038ccf75b195449295f5cd803d"
+    },
+    {
+      "name": "slow_decode.onnx",
+      "bytes": 3526482,
+      "sha256": "2d55fbebae941cd7cfa3239ef6ecdeda6180d5cfbd647f70713da15b25cf7378"
+    },
+    {
+      "name": "slow_decode.onnx.data",
+      "bytes": 819462144,
+      "sha256": "fa0c32fcbbbfbb85f3c212b6a95b510a2a3d9c9dd03b22d783820e55d907a577"
+    },
+    {
+      "name": "slow_prefill.onnx",
+      "bytes": 3256279,
+      "sha256": "e6682a7361bfc86efc7f3c6bfaad37a5249b63fddb2e88a5f54333fcbbc649a0"
+    },
+    {
+      "name": "slow_prefill.onnx.data",
+      "bytes": 819462144,
+      "sha256": "fa0c32fcbbbfbb85f3c212b6a95b510a2a3d9c9dd03b22d783820e55d907a577"
+    },
+    {
+      "name": "special_tokens.json",
+      "bytes": 126275,
+      "sha256": "efc4b254afdf5c3898dc26bd2b7791a9cae993747d92a3176cf9ce4ccfe40526"
+    },
+    {
+      "name": "tokenizer.tiktoken",
+      "bytes": 2561218,
+      "sha256": "b2b1b8dfb5cc5f024bafc373121c6aba3f66f9a5a0269e243470a1de16a33186"
+    }
+  ]
+}
