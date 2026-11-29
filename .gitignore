@@ -114,6 +114,7 @@ google-services.json
 *.apk
 *.aab
 *.apks
+*.idsig
 *.aar
 *.jar
 !/gradle/wrapper/gradle-wrapper.jar

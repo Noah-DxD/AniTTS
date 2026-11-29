@@ -24,6 +24,11 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = '17' }
+    buildTypes {
+        release {
+            vcsInfo { include = false }
+        }
+    }
     sourceSets.androidTest.java.srcDir '../tools/benchmark-common'
     if (!emulatorBuild) {
         sourceSets.main.jniLibs.srcDir rootProject.file('.work/pocket-jni')

@@ -20,7 +20,7 @@ try {
     if (Compare-Object $expected $actual) { throw 'Unexpected APK assets, native libraries or ABI' }
 
     foreach ($entry in $zip.Entries) {
-        if ($entry.FullName -notmatch '^(assets/.+|lib/arm64-v8a/[^/]+\.so|res/.+|META-INF/[^/]+\.(SF|RSA|DSA|EC)|META-INF/[^/]+\.kotlin_module|META-INF/MANIFEST\.MF|META-INF/com/android/build/gradle/app-metadata\.properties|kotlin/.+\.kotlin_builtins|AndroidManifest\.xml|resources\.arsc|classes\d*\.dex|.*/)$') {
+        if ($entry.FullName -notmatch '^(assets/.+|lib/arm64-v8a/[^/]+\.so|res/.+|META-INF/[^/]+\.(SF|RSA|DSA|EC)|META-INF/[^/]+\.kotlin_module|META-INF/MANIFEST\.MF|META-INF/com/android/build/gradle/app-metadata\.properties|kotlin/.+\.kotlin_builtins|kotlin-tooling-metadata\.json|AndroidManifest\.xml|resources\.arsc|classes\d*\.dex|.*/)$') {
             throw "Unexpected APK entry: $($entry.FullName)"
         }
         if ($entry.FullName -match '\.(onnx(\.data)?|gguf|safetensors|ort|tflite|pt|wav|mp3|ogg|flac|zip|jks|p12|pem)$') {
