@@ -70,6 +70,36 @@ $probeRunner = Replace-RunnerAnchor $probeRunner '        const bool ok = run_on
 '@
 $probeRunner = Replace-RunnerAnchor $probeRunner '        if (so && so->used()) continue;' `
     '        if ((so && so->used()) || pocket_used) continue;'
+$androidRunner = $probeRunner
+$probeRunner = '#include "reference_prefill.h"' + "`n" + $probeRunner
+$probeRunner = Replace-RunnerAnchor $probeRunner 'struct tts_runner_slot {' @'
+struct tts_runner_slot {
+    animetts::ReferencePrefill reference_prefill;
+'@
+$probeRunner = Replace-RunnerAnchor $probeRunner '    llama_memory_clear(llama_get_memory(lctx), true);   // every generation starts from an empty context' @'
+    const bool reuse_voice = animetts::pocket_reuse_voice_prefix() && animetts::ReferencePrefill::eligible(c) &&
+        animetts::PocketPrefixStream::supports(alm);
+    const int32_t prefix_rows = sl->reference_prefill.reuse(lctx, c, reuse_voice);
+    if (prefix_rows == 0) llama_memory_clear(llama_get_memory(lctx), true);
+'@
+$probeRunner = Replace-RunnerAnchor $probeRunner '    int32_t n_past = 0;' '    int32_t n_past = prefix_rows;'
+$probeRunner = Replace-RunnerAnchor $probeRunner '    for (int32_t i = 0; i < c.n_chunks; ++i) {' `
+    '    for (int32_t i = prefix_rows == 0 ? 0 : 1; i < c.n_chunks; ++i) {'
+$probeRunner = Replace-RunnerAnchor $probeRunner '            n_past += ch.n;' @'
+            n_past += ch.n;
+            if (reuse_voice && i == 0) sl->reference_prefill.store(ch, c.n_embd);
+'@
+$probeRunner = Replace-RunnerAnchor $probeRunner '    mp.n_gpu_layers = a.use_gpu ? 999 : 0;' `
+    "    const bool backbone_gpu = a.use_gpu && animetts::offload_backbone();`n    mp.n_gpu_layers = backbone_gpu ? 999 : 0;"
+$probeRunner = Replace-RunnerAnchor $probeRunner '    if (!a.use_gpu) mp.devices = no_devices;' `
+    '    if (!backbone_gpu) mp.devices = no_devices;'
+$probeRunner = Replace-RunnerAnchor $probeRunner '    cp.op_offload = a.use_gpu;' @'
+    cp.op_offload = backbone_gpu;
+    const int batch_cap = animetts::prefill_batch_cap();
+    if (batch_cap > 0 && animetts::PocketPrefixStream::supports(s->slots[0].alm)) {
+        cp.n_ubatch = std::min(cp.n_ubatch, static_cast<uint32_t>(batch_cap));
+    }
+'@
 [IO.File]::WriteAllText("$out/tts_runner_probe.cpp", $probeRunner)
 & $clang @flags -DANIMETTS_RUNNER_PROFILE -c "$out/tts_runner_probe.cpp" -o "$out/tts_runner_probe.o"
 if ($LASTEXITCODE) { throw "Failed to compile profiled runner" }
@@ -93,7 +123,7 @@ if (!$ProbeOnly) {
     # Reuse the measured runner and preserve per-frame cancellation in the app.
     $loop = 'while (frames < max_frames) {'
     $guard = 'if (animetts_pocket_stopped()) { out->error = "Cancelled"; return false; }'
-    $adapted = 'extern "C" bool animetts_pocket_stopped();' + "`n" + (Replace-RunnerAnchor $probeRunner $loop "$loop $guard")
+    $adapted = 'extern "C" bool animetts_pocket_stopped();' + "`n" + (Replace-RunnerAnchor $androidRunner $loop "$loop $guard")
     [IO.File]::WriteAllText("$out/tts_runner_android.cpp", $adapted)
     & $clang @flags -c "$out/tts_runner_android.cpp" -o "$out/tts_runner_android.o"
     if ($LASTEXITCODE) { throw "Failed to compile cancellable runner" }

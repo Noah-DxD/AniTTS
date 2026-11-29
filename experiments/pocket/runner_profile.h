@@ -8,6 +8,9 @@ enum class Phase { prompt, prefill, generation, finished };
 void profile_phase(Phase phase);
 int pocket_prefix_frames();
 bool pocket_multiple_chunks();
+bool pocket_reuse_voice_prefix();
+bool offload_backbone();
+int prefill_batch_cap();
 #else
 inline void profile_phase(Phase) {}
 inline int pocket_prefix_frames() { return 4; }

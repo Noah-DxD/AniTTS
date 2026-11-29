@@ -28,4 +28,6 @@ export LD_LIBRARY_PATH=./lib
 
 `timings.csv` tracks voice enrollment, prompt and prefill, generation wall time, decoding, first PCM, process RSS and estimated playback gaps. Generation wall time includes decoder calls made during the generation loop. Decoder time also includes the final decode. Compare matching WAV hashes to check whether the scheduling changes affect output.
 
+The probe also accepts `hybrid` as the provider to request codec Vulkan with a CPU backbone. To reproduce the reference or memory controls, append `reuse-voice` after `multiple`, or append `no-reuse 512` to cap the backbone microbatch without reusing its voice prefix. These controls run in the standalone probe. [Galaxy results](../../docs/V0.3-INFERENCE-BENCHMARK.md#pocket-reference-and-memory-experiments)
+
 [Model and runtime provenance](../../THIRD_PARTY_NOTICES.md) · [Galaxy comparison](../../docs/BENCHMARKS.md)
