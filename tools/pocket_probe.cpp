@@ -1,11 +1,13 @@
 // Isolated ARM64 benchmark using codec.cpp's own persistent and streaming runner.
 #include "tts_runner.h"
+#include "runner_profile.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -16,6 +18,32 @@ using Clock = std::chrono::steady_clock;
 
 static double elapsed_ms(Clock::time_point start) {
     return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+}
+
+namespace animetts {
+struct RunProfile {
+    Clock::time_point stageStart{};
+    double promptMs = 0, prefillMs = 0, generationWallMs = 0;
+    int prefixFrames = 0;
+    bool multipleChunks = false;
+};
+
+static thread_local RunProfile profile;
+
+void profile_phase(Phase phase) {
+    const auto now = Clock::now();
+    const double ms = std::chrono::duration<double, std::milli>(now - profile.stageStart).count();
+    switch (phase) {
+        case Phase::prompt: break;
+        case Phase::prefill: profile.promptMs += ms; break;
+        case Phase::generation: profile.prefillMs += ms; break;
+        case Phase::finished: profile.generationWallMs += ms; break;
+    }
+    profile.stageStart = now;
+}
+
+int pocket_prefix_frames() { return profile.prefixFrames; }
+bool pocket_multiple_chunks() { return profile.multipleChunks; }
 }
 
 using File = std::unique_ptr<FILE, decltype(&std::fclose)>;
@@ -60,7 +88,9 @@ static void write_wave(const std::string &path, const std::vector<int16_t> &pcm,
 }
 
 int main(int argc, char **argv) try {
-    if (argc != 8) throw std::runtime_error("Usage: pocket-probe BACKBONE CODEC INPUT_DIR OUTPUT_DIR THREADS cpu|gpu CHUNK_MS");
+    if (argc < 8 || argc > 12) throw std::runtime_error(
+        "Usage: pocket-probe BACKBONE CODEC INPUT_DIR OUTPUT_DIR THREADS cpu|gpu CHUNK_MS "
+        "[FLOW_TEMP|- [SEED [PREFIX_FRAMES [single|multiple]]]]");
     const std::string input = argv[3], output = argv[4], provider = argv[6];
     codec_common::tts_runner_params load;
     load.backbone_path = argv[1];
@@ -68,7 +98,23 @@ int main(int argc, char **argv) try {
     load.n_threads = std::stoi(argv[5]);
     load.use_gpu = provider == "gpu";
     const int chunk_ms = std::stoi(argv[7]);
+    const auto seed = argc >= 10 ? static_cast<uint32_t>(std::stoul(argv[9])) : 42u;
+    const int prefix_frames = argc >= 11 ? std::stoi(argv[10]) : 0;
+    const std::string cadence = argc >= 12 ? argv[11] : "multiple";
     if (provider != "gpu" && provider != "cpu") throw std::runtime_error("Unknown provider");
+    if (load.n_threads <= 0 || chunk_ms < 0 || prefix_frames < 0 || prefix_frames > 32 ||
+        (cadence != "single" && cadence != "multiple")) throw std::runtime_error("Invalid benchmark settings");
+    if (argc >= 9 && std::strcmp(argv[8], "-") != 0) {
+        const double temperature = std::stod(argv[8]);
+        if (!std::isfinite(temperature) || temperature < 0 || temperature > 1.5) {
+            throw std::runtime_error("Invalid Pocket flow temperature");
+        }
+        codec_model_kv_override override{};
+        override.tag = CODEC_KV_OVERRIDE_TYPE_FLOAT;
+        std::strcpy(override.key, "codec.lm.temperature");
+        override.val_f64 = temperature;
+        load.kv_overrides.push_back(override);
+    }
 
     const auto plan = open_file(input + "/cases.tsv", "rb");
     if (!plan) throw std::runtime_error("Cannot open cases.tsv");
@@ -80,7 +126,9 @@ int main(int argc, char **argv) try {
     const double load_ms = elapsed_ms(loading);
     const auto table = open_file(output + "/timings.csv", "wb");
     if (!table) throw std::runtime_error("Cannot open timings.csv");
-    std::fputs("case,threads,requested_provider,stream_chunk_ms,load_ms,conditioning_ms,first_pcm_ms,total_ms,pcm_seconds,rtf,peak_rss_kib,chunks\n", table.get());
+    std::fputs("case,threads,requested_provider,stream_chunk_ms,load_ms,conditioning_ms,first_pcm_ms,total_ms,pcm_seconds,rtf,"
+               "peak_rss_kib,chunks,seed,prefix_frames,first_chunk_seconds,max_playback_gap_ms,prompt_ms,prefill_ms,"
+               "generation_wall_ms,decoder_ms\n", table.get());
     std::string active_reference;
     std::unique_ptr<codec_common::tts_runner_voice> voice;
     for (std::string line = read_line(plan.get()); !line.empty(); line = read_line(plan.get())) {
@@ -119,14 +167,24 @@ int main(int argc, char **argv) try {
         request.text = target;
         request.voice_spk = voice->use;
         request.stream_chunk_ms = chunk_ms;
-        request.sampling.seed = 42;
+        request.sampling.seed = seed;
         std::vector<int16_t> pcm;
         int rate = 0, chunks = 0;
-        double first = -1;
+        double first = -1, max_gap_ms = 0, first_chunk_seconds = 0;
+        animetts::profile = {};
+        animetts::profile.prefixFrames = prefix_frames;
+        animetts::profile.multipleChunks = cadence == "multiple";
         const auto started = Clock::now();
         request.on_audio = [&](const float *samples, int frames, int sample_rate, int channels) {
             if (channels != 1 || frames <= 0 || (rate != 0 && rate != sample_rate)) return false;
-            if (first < 0) first = elapsed_ms(started);
+            const double now = elapsed_ms(started);
+            if (first < 0) {
+                first = now;
+                first_chunk_seconds = static_cast<double>(frames) / sample_rate;
+            } else {
+                // Estimate queue underflow if playback starts at the first callback.
+                max_gap_ms = std::max(max_gap_ms, now - first - 1000.0 * pcm.size() / sample_rate);
+            }
             rate = sample_rate;
             chunks++;
             for (int frame = 0; frame < frames; frame++) {
@@ -144,9 +202,11 @@ int main(int argc, char **argv) try {
         rusage usage {};
         getrusage(RUSAGE_SELF, &usage);
         write_wave(output + "/" + name + ".wav", pcm, rate);
-        std::fprintf(table.get(), "%s,%d,%s,%d,%.3f,%.3f,%.3f,%.3f,%.6f,%.6f,%ld,%d\n", name.c_str(),
+        const auto &profile = animetts::profile;
+        std::fprintf(table.get(), "%s,%d,%s,%d,%.3f,%.3f,%.3f,%.3f,%.6f,%.6f,%ld,%d,%u,%d,%.6f,%.3f,%.3f,%.3f,%.3f,%.3f\n", name.c_str(),
                      load.n_threads, provider.c_str(), chunk_ms, load_ms, conditioning_ms, first, total,
-                     seconds, total / (1000 * seconds), usage.ru_maxrss, chunks);
+                     seconds, total / (1000 * seconds), usage.ru_maxrss, chunks, seed, prefix_frames,
+                     first_chunk_seconds, max_gap_ms, profile.promptMs, profile.prefillMs, profile.generationWallMs, result.decode_ms);
         std::fflush(table.get());
         std::printf("pocket %s: TTFA %.1f ms; total %.1f ms\n", name.c_str(), first, total);
     }
