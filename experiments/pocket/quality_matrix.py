@@ -6,6 +6,7 @@ import json
 import math
 import re
 import subprocess
+import time
 from pathlib import Path
 import wave
 
@@ -26,6 +27,17 @@ def write_reference(path, samples):
     with wave.open(str(path), "wb") as wav:
         wav.setparams((1, 2, 24000, 0, "NONE", ""))
         wav.writeframes(pcm.tobytes())
+
+
+def preprocess(samples, mode):
+    if mode == "raw":
+        return samples
+    rms = np.sqrt(np.mean(np.square(samples, dtype=np.float64)))
+    peak = np.max(np.abs(samples), initial=0.0)
+    if rms == 0 or peak == 0:
+        raise ValueError("Cannot normalize a silent reference")
+    # One constant gain keeps dynamics intact and avoids clipping.
+    return samples * min(10 ** (-23 / 20) / rms, 0.95 / peak)
 
 
 def embedding(speaker, samples):
@@ -53,6 +65,8 @@ def main():
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--temperatures", type=float, nargs="+", default=[0.30, 0.15, 0.45])
     parser.add_argument("--seeds", type=int, nargs="+", default=[42, 73])
+    parser.add_argument("--preprocess", choices=("raw", "rms-23"), default="raw")
+    parser.add_argument("--flow-steps", type=int, help="Override the checkpoint's flow integration steps")
     args = parser.parse_args()
     if any(not math.isfinite(t) or t < 0 for t in args.temperatures):
         parser.error("Temperatures must be finite and nonnegative")
@@ -62,6 +76,8 @@ def main():
         parser.error("Seeds must be reproducible unsigned 32-bit values below 4294967295")
     if args.threads < 1:
         parser.error("Use at least one inference thread")
+    if args.flow_steps is not None and args.flow_steps < 1:
+        parser.error("Use at least one flow step")
     plan = json.loads(args.plan.read_text(encoding="utf-8"))
     labels = [case["case"] for case in plan]
     if not labels or len(set(labels)) != len(labels) or any(not re.fullmatch(r"[a-z0-9_-]+", label) for label in labels):
@@ -75,7 +91,8 @@ def main():
     base = [str(args.cli.resolve()), "synthesize", "--model", str(args.codec), "--backbone", str(args.backbone),
             "--n-threads", str(args.threads)]
     fields = ["case", "reference_seconds", "flow_temperature", "seed", "output_seconds", "cosine_vs_full_ref", "asr",
-              "model_load_ms", "voice_prepare_ms", "generation_ms", "decode_ms"]
+              "model_load_ms", "voice_prepare_ms", "generation_ms", "decode_ms", "process_wall_ms", "preprocessing",
+              "flow_steps"]
     timing = re.compile(rb"timing: load (\d+) ms, speaker (\d+) ms, generate (\d+) ms, decode (\d+) ms")
     with (args.output / "comparison.csv").open("x", encoding="utf-8", newline="") as result:
         writer = csv.writer(result)
@@ -92,7 +109,7 @@ def main():
                 name = f"{label}-{kind}"
                 reference = args.output / f"{name}-source.wav"
                 cache = args.output / f"{name}-conditioning.gguf"
-                write_reference(reference, samples)
+                write_reference(reference, preprocess(samples, args.preprocess))
                 for temperature in args.temperatures:
                     for seed in args.seeds:
                         stem = f"{name}-temp{temperature}-seed{seed}"
@@ -102,7 +119,11 @@ def main():
                         command = base + conditioning + ["--override-kv", f"codec.lm.temperature=float:{temperature}",
                                                           "--seed", str(seed), "--text", case["text"],
                                                           "--output", str(audio)]
+                        if args.flow_steps is not None:
+                            command += ["--timesteps", str(args.flow_steps)]
+                        started = time.perf_counter()
                         run = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                        process_ms = round((time.perf_counter() - started) * 1000, 1)
                         (args.output / f"{stem}.log").write_bytes(run.stdout)
                         run.check_returncode()
                         times = timing.search(run.stdout)
@@ -111,7 +132,8 @@ def main():
                         generated = decode(args.ffmpeg, audio, 16000)
                         writer.writerow([name, len(samples) / 24000, temperature, seed, len(generated) / 16000,
                                          round(float(embedding(speaker, generated) @ target), 4),
-                                         recognize(asr, generated), *(int(t) for t in times.groups())])
+                                         recognize(asr, generated), *(int(t) for t in times.groups()), process_ms,
+                                         args.preprocess, args.flow_steps if args.flow_steps is not None else "model"])
                         result.flush()
 
 
