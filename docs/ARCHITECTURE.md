@@ -14,7 +14,9 @@ Anime Voice exposes one Android TTS service. Fish Audio supplies Japanese, Engli
 
 The two GGUF engines reuse codec.cpp and a common JNI bridge. They decode references at 24,000 Hz using the recording's original amplitude. Pocket uses the pinned Japanese text preprocessing rules and audio-only reference conditioning. Qwen uses reference audio and the exact transcript for in-context conditioning. Both return 24,000 Hz mono PCM. Their separate conditioning files are keyed by model revision and recording hash. Qwen's key also includes the transcript hash.
 
-The in-app benchmark uses the same runtime and bypasses completed-utterance caching and fallback. It runs the same target and profile through installed engines one by one, captures cold and warm output, and returns separate WAVs for local audition. An Android synthesis request can cancel an active benchmark.
+For single-segment Pocket Q8 requests, the bridge begins decoding at a four-frame prefix and sends each newly available PCM suffix once. It retains the causal prefix and decodes progressively longer ranges as generation advances. Requests with multiple text segments retain segment joins. [Pocket streaming and parity](../experiments/pocket/streaming-notes.md)
+
+The in-app benchmark uses the same runtime and bypasses completed-utterance caching and fallback. It runs the same target and profile through installed engines one by one and saves cold and warm WAVs. A comparison directory owns a byte-exact copy of the reference and a JSON manifest with the prompt, model revisions, timing, available battery and thermal snapshots, and optional human ratings. The review screen plays the saved recordings. Android's file picker receives a WAV or the comparison archive only when the user exports it. An Android synthesis request can cancel an active benchmark. [Comparison implementation](../app/src/main/java/dev/animetts/tts/ComparisonStore.kt) · [Verified results](V0.4-VOICE-QUALITY.md)
 
 ## Graphs and hardware
 
@@ -24,13 +26,13 @@ The Android AAR supplies Fish's native ORT CPU kernels. Session options select t
 
 Inspection found 141 dynamic quantizers and 141 `MatMulInteger` nodes in **each** slow graph. Fast decode also contains 17 dynamic quantizers and 21 `MatMulInteger` nodes, despite the model card's broad description of the fast model as FP32. Slow and fast decode have variable past lengths. DAC uses dynamic lengths, `Trilu` and convolution, including six transposed convolutions in the decoder. The encoder uses opset 20 and the other graphs use opset 18.
 
-QNN documents static-shape requirements. Its published operator list omits `MatMulInteger` and its HTP examples use QDQ quantization. The Adreno QNN GPU backend also inherits the shape restrictions. Registering QNN alone would not establish that these graphs ran on the accelerator. Evaluating a hybrid version would require fixed-shape subgraphs, vendor libraries, actual node-placement profiles and per-partition timing on the phone. Keep identical text and references when comparing CPU and hybrid outputs. [QNN model requirements and operator coverage](https://onnxruntime.ai/docs/execution-providers/QNN-ExecutionProvider.html) · [ORT Mobile](https://onnxruntime.ai/docs/get-started/with-mobile.html)
+The split Fish DAC prototype bounds vocoder history in the component probe. Fish inference in the app continues to use the original graphs. The fixed-frame experiment preserved valid output within one PCM16 count and increased the CPU time for the shortest bucket. GPU and NPU inference remain unverified. Provider evaluation requires supported subgraphs, node placement and measured timing on the device. [Fish DAC experiments](FISH-STATEFUL-OPTIMIZATION.md) · [Hardware investigation](HARDWARE-OPTIMIZATION.md)
 
 ## Storage and privacy
 
 Model installation stages files in app-private storage. A complete install checks the pinned byte counts and SHA-256 digests before promotion. ORT opens graph paths with the external data files beside them. App updates preserve this data. Clearing app data or uninstalling removes it.
 
-Profiles and weights use Android's no-backup directory. On-device profile ZIPs carry the recording, transcript, optional image, settings and compatible cached tokens. The utterance cache keys include the model generation, voice, reference digest, transcript, exact text, language, rate and generation settings. Only explicitly initiated model downloads need the Internet permission. There is no account, telemetry, hosted inference or translation.
+Profiles, weights and saved comparisons use Android's no-backup directory. Profile ZIPs carry the recording, transcript, optional image, settings and compatible cached tokens. Comparison ZIPs carry the reference, generated audio and measurement manifest. The utterance cache keys include the model generation, voice, reference digest, transcript, exact text, language, rate and generation settings. Only explicitly initiated model downloads need the Internet permission. There is no account, telemetry, hosted inference or translation.
 
 ## Verification surfaces
 

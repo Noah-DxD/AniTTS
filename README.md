@@ -14,21 +14,22 @@ Screenshots show a clean Android emulator with the app's example text.
 - Local voice creation from MP3 or WAV and an exact transcript, with optional profile images and ZIP import/export.
 - Checksummed, resumable model downloads and offline directory or ZIP import.
 - Per-engine voice conditioning, completed-utterance caching, CPU controls and an opt-in offline backup engine.
-- Cold and warm on-device benchmarks with first-PCM latency, total time, process memory and local playback.
+- Progressive PCM output for single-segment Pocket Japanese Q8 requests.
+- Saved cold and warm comparisons with reference and generated audio playback, listening ratings, WAV and ZIP export, and device measurements.
 
 ## Engines
 
 | Engine | App languages | Runtime | Pack size | Status |
 | --- | --- | --- | ---: | --- |
 | Fish Audio S1-mini INT8 | Japanese, English, Dutch | ONNX Runtime CPU | 3.66 GB | Default. Offline Android TTS verified in Japanese on a Galaxy S25 Ultra. |
-| Pocket TTS Japanese Q8 | Japanese | codec.cpp CPU | 126 MB | Experimental. In-app and external Android TTS synthesis completed on the test device. |
+| Pocket TTS Japanese Q8 | Japanese | codec.cpp CPU | 126 MB | Experimental. Progressive playback is available in the app and worked through an external Android TTS client. |
 | Qwen3-TTS 0.6B Base GGUF | Japanese | codec.cpp CPU | 1.06 GB | Experimental. In-app and external Android TTS synthesis completed on the test device. |
 
-The app uses CPU inference for all three engines. GPU and NPU acceleration have no verified operating path in v0.2.0. The language column describes the app's exposed locales. See the [separate model terms and upstream credits](THIRD_PARTY_NOTICES.md).
+The app uses CPU inference for all three engines. The language column describes the app's exposed locales. [Separate model terms and upstream credits](THIRD_PARTY_NOTICES.md)
 
 ## Install the app and a model
 
-1. On an **ARM64 device running Android 10 or later**, get `AniTTS-v0.2.0-arm64-v8a.apk` and `SHA256SUMS.txt` from the GitHub **Releases** tab. Compare the APK hash with the checksum before installing. On Windows use `Get-FileHash .\AniTTS-v0.2.0-arm64-v8a.apk -Algorithm SHA256`. On Linux use `sha256sum -c SHA256SUMS.txt`. Open the APK on the device or use `adb install AniTTS-v0.2.0-arm64-v8a.apk`.
+1. On an **ARM64 device running Android 10 or later**, download `AniTTS-v0.4.0-arm64-v8a.apk` and `SHA256SUMS.txt`. On Windows use `Get-FileHash .\AniTTS-v0.4.0-arm64-v8a.apk -Algorithm SHA256` to compare the hash. On Linux run `sha256sum -c SHA256SUMS.txt` beside both downloaded files. Open the APK on the device or use `adb install -r AniTTS-v0.4.0-arm64-v8a.apk`. [v0.4.0 download](https://github.com/Noah-DxD/AniTTS/releases/tag/v0.4.0)
 2. In **Anime Voice → Models**, tap the model name, pick a pack and choose **Download or resume**. Allow room for installation staging and the completed pack. When installation completes, select the engine under **Settings → AI engine**.
 3. For an offline install, place the exact files for one pack in a single folder or a flat ZIP. Keep ONNX sidecars beside their graphs. Copy the folder or ZIP to the phone and use **Import local directory** or **Import local ZIP** for that pack. The app checks pinned filenames, sizes and SHA-256 digests. [Fish INT8 files](https://huggingface.co/crobs808/voicex-s1mini-onnx/tree/d4190d8a5741586f4e4253ff358e8d5e90c33bb5/int8) · [Pocket Q8 files](https://huggingface.co/BricksDisplay/Pocket-TTS-ja-GGUF/tree/91b310ef9615d6ae585b38ef67a9e9e9a0f0a42d) · [Qwen GGUF files](https://huggingface.co/BricksDisplay/Qwen3-TTS-12Hz-0.6B-GGUF/tree/9e8a80cfb3b3ecf273e3f4f6ae6f634c88d5787b)
 
@@ -48,19 +49,27 @@ Profile ZIPs can contain the source recording, transcript, picture and condition
 
 Open **Home → Android TTS settings** and select **Anime Voice** as the preferred engine. On Samsung, the system path is usually **Settings → General management → Text-to-speech output → Preferred engine**. In the client app, select its Android or system TTS option and a locale exposed by your active engine. Clients that play their own recordings or use their own speech service must offer Android TTS integration to use Anime Voice.
 
+## Compare installed voices
+
+Open **Test → Benchmark installed engines**, choose a prompt and run the comparison. Each installed engine uses the same active reference and prompt. Open **Review and rate this comparison** for the completed run or **Saved comparisons** to reopen an earlier one.
+
+Play the original reference and the generated clips, then optionally rate speaker resemblance, naturalness, Japanese pronunciation and expression. Each saved result keeps first PCM, total inference time, speed relative to playback, peak process memory, and available battery and thermal readings. Export a single WAV or a ZIP with the original reference, generated WAVs, measurements and ratings through the Android file picker. The ZIP includes private voice material and the prompt. Share it only with permission.
+
 ## Galaxy S25 Ultra results
 
-The v0.4 development branch builds on the verified v0.3 streaming work. The current stable release is v0.2.0. The reports cover desktop model audition, saved listening comparisons, the Galaxy Fish decoder experiment, and Pocket streaming. [v0.4 voice quality report](docs/V0.4-VOICE-QUALITY.md) · [v0.3 inference benchmark](docs/V0.3-INFERENCE-BENCHMARK.md)
+These are the v0.4 development verification results on the Galaxy CPU. The engines used the same Japanese navigation prompt, full reference and seed. Cold opens an unloaded engine and reads saved conditioning. Warm reuses the loaded engine and prepared voice. Both passes bypass cached utterances and fallback. First PCM measures delivery to the synthesis callback. RTF is synthesis time divided by audio duration.
 
-These are historical CPU measurements from the development device. The table shows a matched Japanese prompt and one navigation-style reference. Cold starts with an unloaded engine. Warm reuses the loaded engine and prepared voice. Both passes bypass cached utterances and fallback. First PCM measures delivery to the synthesis callback.
+| Engine | Cold / warm first PCM | Cold / warm total | Warm RTF | Peak process PSS |
+| --- | ---: | ---: | ---: | ---: |
+| Fish S1-mini INT8 | 10.082 / 3.683 s | 49.125 / 42.548 s | 9.96 | 3.10 GiB |
+| Pocket Japanese Q8 | 0.603 / 0.269 s | 3.894 / 3.650 s | 0.72 | 0.60 GiB |
+| Qwen3-TTS 0.6B GGUF | 7.097 / 2.525 s | 35.013 / 30.586 s | 6.83 | 2.59 GiB |
 
-| Engine | Cold first PCM | Warm first PCM | Cold total | Warm total | Cold / warm peak PSS |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Fish S1-mini INT8 | 10.657 s | 3.192 s | 47.284 s | 41.445 s | 2.95 / 3.05 GiB |
-| Pocket Japanese Q8 | 6.391 s | 2.088 s | 6.393 s | 2.090 s | 1.28 / 0.69 GiB |
-| Qwen3-TTS 0.6B GGUF | 8.669 s | 4.309 s | 37.609 s | 35.166 s | 2.91 / 2.90 GiB |
+The six comparison WAVs matched their v0.3 counterparts byte for byte. New voice enrollment adds work, and audible startup also depends on the Android client and device buffering. [v0.4 voice quality and Galaxy verification](docs/V0.4-VOICE-QUALITY.md) · [v0.3 Pocket streaming measurements](docs/V0.3-INFERENCE-BENCHMARK.md) · [Earlier comparisons and test procedure](docs/BENCHMARKS.md)
 
-Across the two matched profiles, no warm pass reached the two-second first-audio target. Independent Japanese ASR readback found ambiguous turn or distance wording in some outputs. [Full comparison, methodology, and Fish-only checks](docs/BENCHMARKS.md)
+## Experimental research
+
+Pocket BF16 and the original 24-layer model were evaluated on desktop. The Fish split DAC was measured as an isolated component on the Galaxy. Kitten Ternary and the other candidate engines remain research. These experiments are separate from the installable model packs and the Android TTS inference path. [Voice quality report](docs/V0.4-VOICE-QUALITY.md) · [Fish decoder experiment](docs/FISH-STATEFUL-OPTIMIZATION.md) · [Alternative engines](docs/VOICE-ENGINE-CANDIDATES.md)
 
 ## Build from source
 
@@ -81,7 +90,7 @@ Android clients bind to `AnimeTtsService`. The shared runtime serializes request
 - First generation can take several seconds to start. Fish and Qwen exceeded real-time synthesis on the matched Galaxy tests. Confirm pronunciation and timing on your own device before relying on output for navigation or other time-sensitive prompts.
 - Pronunciation, intelligibility, and speaker resemblance vary with the voice, text and backend. The current tests cover a small Japanese prompt set. English and Dutch are exposed by Fish and lack equivalent benchmark coverage here.
 - The release targets ARM64. The x86-64 emulator build is for development and provides the Fish backend only.
-- GPU/NPU validation, broader device coverage and formal human listening tests are still open.
+- GPU and NPU inference are unverified. Broader device coverage and formal human listening tests are still open.
 
 ## Roadmap
 
@@ -92,4 +101,4 @@ Android clients bind to `AnimeTtsService`. The shared runtime serializes request
 
 ## Credits and license
 
-Original AniTTS code uses Apache-2.0. Thanks to Fish Audio and crobs808, the ONNX Runtime and Kotlin teams, Kyutai, takuma104, BricksDisplay, the Qwen team, and the contributors to codec.cpp, llama.cpp and ggml. The models and runtimes retain their own terms and notices. [Application license](LICENSE) · [Third-party and model notices](THIRD_PARTY_NOTICES.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+Original AniTTS code uses Apache-2.0. Thanks to Fish Audio and crobs808, the ONNX Runtime and Kotlin teams, Kyutai, takuma104, BricksDisplay, the Qwen team, and the contributors to codec.cpp, llama.cpp and ggml. The models and runtimes retain their own terms and notices. [Changelog](CHANGELOG.md) · [Application license](LICENSE) · [Third-party and model notices](THIRD_PARTY_NOTICES.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)

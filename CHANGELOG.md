@@ -1,0 +1,52 @@
+# Changelog
+
+This history records public releases and earlier development milestones.
+
+## [0.4.0] - 2026-12-15
+
+### Added
+
+- Saved on-device comparisons across installed engines with original reference playback, individual result playback and optional listening ratings.
+- Per-clip WAV export and comparison ZIP export with the reference recording, generated WAVs, measurements and ratings.
+- Per-pass snapshots of available battery and thermal readings alongside timing, real-time factor and process memory.
+
+### Verified
+
+- All six v0.4 Galaxy comparison WAVs matched their v0.3 counterparts byte for byte. Pocket Q8 reached first PCM in 269 ms on the matched warm app pass. [Galaxy verification](docs/V0.4-VOICE-QUALITY.md)
+
+### Research
+
+- Compared full BF16 and original 24-layer Pocket models on desktop against mobile Q8.
+- Measured an experimental split Fish DAC decoder in isolation on the Galaxy. The release uses the existing Fish decoder.
+- Screened alternative engines, including Kitten Ternary. The installable model packs remain Fish S1-mini INT8, Pocket Japanese Q8 and Qwen3-TTS 0.6B GGUF. [Alternative engine investigation](docs/VOICE-ENGINE-CANDIDATES.md)
+
+## 0.3.0 development milestone
+
+### Changed
+
+- Enabled progressive Pocket Japanese Q8 playback for single-segment requests. The matched warm Galaxy app pass reached first PCM in 242 ms.
+- Preserved PCM parity with whole-utterance decoding in the tested Pocket cases.
+
+### Research
+
+- Added reproducible tests for Pocket prefill, memory and reference-length changes.
+- Investigated Fish and Qwen decoder costs and reproduced the Adreno Vulkan failures. CPU remained the inference path. [v0.3 measurements](docs/V0.3-INFERENCE-BENCHMARK.md)
+
+## [0.2.0] - 2026-11-29
+
+### Added
+
+- Published the first ARM64 Android release.
+- Added experimental Pocket Japanese Q8 and Qwen3-TTS 0.6B Base GGUF beside Fish S1-mini INT8.
+- Added independently installable model packs, per-engine voice conditioning, cold and warm comparisons, and an external Android TTS client probe.
+- Included local voice creation, profile import and export, preview playback and WAV export. [v0.2.0 release](https://github.com/Noah-DxD/AniTTS/releases/tag/v0.2.0) · [Baseline tests](docs/BENCHMARKS.md)
+
+## 0.1.0 development milestone
+
+### Added
+
+- Established the Fish S1-mini INT8 CPU baseline with a standalone ARM64 build, local voice conditioning and Android system TTS.
+- Set up the model and profile storage layout used by later builds. [Fish inference](docs/INFERENCE.md)
+
+[0.4.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.4.0
+[0.2.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.2.0
