@@ -35,6 +35,17 @@ class MatrixInstrumentation : Instrumentation() {
             val models = ModelManager(targetContext)
             val profiles = ProfileStore(targetContext)
             when (arguments.getString("mode")) {
+                "fish-dac" -> {
+                    check(models.ready) { "Install the verified Fish Audio model before benchmarking its DAC" }
+                    val threads = arguments.getString("threads", "4").toInt().also { require(it in 1..8) }
+                    val (timings, phases) = runFishDacValidation(models.modelDir, File(input, "fish-dac"), output, threads) { row ->
+                        sendStatus(1, Bundle().apply { putString("progress", row) })
+                    }
+                    result.putString("timings", timings)
+                    result.putString("phases", phases)
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
                 "install-pocket", "install-model" -> {
                     val id = arguments.getString("backend")?.let(BackendId::valueOf) ?: BackendId.POCKET
                     require(id != BackendId.FISH)
