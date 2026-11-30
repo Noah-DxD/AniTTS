@@ -96,6 +96,16 @@ class MatrixInstrumentation : Instrumentation() {
                     }
                     val state = rt.benchmarkState
                     check(rt.backend == selected)
+                    val id = requireNotNull(state.comparisonId) { state.message }
+                    result.putString("comparison_id", id)
+                    val saved = rt.comparisons.read(id)
+                    check(saved.getString("prompt") == state.sentence && saved.getString("referenceSha256") == profile.audioHash)
+                    if (arguments.getString("exportComparison") == "true") {
+                        check(output.isDirectory || output.mkdirs())
+                        val archive = File(output, "comparison-$id.zip")
+                        archive.outputStream().use { rt.comparisons.export(id, it) }
+                        result.putString("comparison_archive", archive.absolutePath)
+                    }
                     check(state.failures.isEmpty() && state.results.size == installed) {
                         state.failures.joinToString { "${it.backendId}: ${it.message}" }.ifEmpty { state.message }
                     }

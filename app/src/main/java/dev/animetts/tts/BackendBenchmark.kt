@@ -26,7 +26,7 @@ internal object BackendBenchmark {
     const val DEFAULT_SENTENCE = "三百二十メートル先、次の信号を右折してください。"
     const val EXPRESSIVE_SENTENCE = "わあ、夕焼けがきれいですね！明日も一緒に散歩しましょう。"
 
-    data class Target(val id: BackendId, val modelBytes: Long)
+    data class Target(val id: BackendId, val modelBytes: Long, val revision: String)
 
     data class Pass(
         val firstPcmMs: Long,
@@ -35,7 +35,9 @@ internal object BackendBenchmark {
         val synthesisMs: Long,
         val durationSeconds: Double,
         val peakPssKiB: Long,
-        val output: File
+        val output: File,
+        val deviceBefore: DeviceReading? = null,
+        val deviceAfter: DeviceReading? = null
     ) {
         val realTimeFactor: Double get() = synthesisMs / 1000.0 / durationSeconds
     }
@@ -56,7 +58,8 @@ internal object BackendBenchmark {
         val results: List<Measurement> = emptyList(),
         val sentence: String = DEFAULT_SENTENCE,
         val voiceName: String = "",
-        val failures: List<Failure> = emptyList()
+        val failures: List<Failure> = emptyList(),
+        val comparisonId: String? = null
     )
 
     fun run(
@@ -69,6 +72,8 @@ internal object BackendBenchmark {
         load: (BackendId) -> InferenceBackend,
         unload: () -> Unit,
         cancelled: () -> Boolean,
+        deviceReading: () -> DeviceReading?,
+        onPass: (Target, String, String, Pass) -> Unit,
         onState: (State) -> Unit
     ): State {
         val measurements = mutableListOf<Measurement>()
@@ -92,6 +97,7 @@ internal object BackendBenchmark {
                     publish(true, "${id.label} · Cold synthesis")
                     val cold = measure(
                         File(outputDir, "$name-cold.wav"), id.sampleRate, includePreparation = true, cancelled = cancelled,
+                        deviceReading = deviceReading,
                         prepare = {
                             backend = load(id)
                             check(backend.id == id) { "Loaded the wrong speech backend" }
@@ -100,14 +106,17 @@ internal object BackendBenchmark {
                         },
                         synthesize = { backend.synthesize(text, voice, settings, cancelled, it) }
                     )
+                    onPass(target, backend.provider, "cold", cold)
                     publish(true, "${id.label} · Warm synthesis")
                     val warm = measure(
                         File(outputDir, "$name-warm.wav"), id.sampleRate, includePreparation = false, cancelled = cancelled,
+                        deviceReading = deviceReading,
                         prepare = {
                             backend.warm(voice, cancelled)
                         },
                         synthesize = { backend.synthesize(text, voice, settings, cancelled, it) }
                     )
+                    onPass(target, backend.provider, "warm", warm)
                     measurements.add(Measurement(id, backend.provider, target.modelBytes, cold, warm))
                 } catch (error: CancellationException) {
                     throw error
@@ -142,9 +151,11 @@ internal object BackendBenchmark {
         sampleRate: Int,
         includePreparation: Boolean,
         cancelled: () -> Boolean,
+        deviceReading: () -> DeviceReading?,
         prepare: () -> Unit,
         synthesize: ((ShortArray) -> Unit) -> Unit
     ): Pass = PeakPss().use { pss ->
+        val before = deviceReading()
         val temp = File.createTempFile(output.nameWithoutExtension, ".partial", output.parentFile)
         try {
             val converter = RateConverter(100)
@@ -177,7 +188,7 @@ internal object BackendBenchmark {
             Files.move(temp.toPath(), output.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             val totalMs = if (includePreparation) prepareMs + synthesisMs else synthesisMs
             Pass(checkNotNull(first), totalMs, prepareMs, synthesisMs, sampleCount.toDouble() / sampleRate,
-                pss.readPeak(), output)
+                pss.readPeak(), output, before, deviceReading())
         } finally {
             temp.delete()
         }
