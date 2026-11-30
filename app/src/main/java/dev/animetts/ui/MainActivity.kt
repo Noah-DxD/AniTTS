@@ -30,12 +30,15 @@ import android.widget.*
 import dev.animetts.engine.BackendId
 import dev.animetts.storage.VoiceProfile
 import dev.animetts.tts.BackendBenchmark
+import dev.animetts.tts.ComparisonStore
 import dev.animetts.tts.OfflineFallback
 import dev.animetts.tts.Runtime
 import dev.animetts.tts.languages
 import dev.animetts.tts.voiceId
 import org.json.JSONObject
 import java.io.File
+import java.text.DateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 
@@ -71,6 +74,8 @@ class MainActivity : Activity() {
     private var draftTemperature = 80
     private var draftTopP = 80
     private var exportId: String? = null
+    private var comparisonId: String? = null
+    private var sampleToExport: String? = null
     private var busy = false
     private var busyText = ""
     private val accent = Color.rgb(158, 218, 205)
@@ -124,6 +129,8 @@ class MainActivity : Activity() {
             draftAudio = state.getString("audio")?.let(Uri::parse); draftImage = state.getString("image")?.let(Uri::parse)
             draftTemperature = state.getInt("draftTemperature", 80); draftTopP = state.getInt("draftTopP", 80)
             exportId = state.getString("exportId")
+            comparisonId = state.getString("comparisonId")
+            sampleToExport = state.getString("sampleToExport")
         }
         preview = Preview(applicationContext) { message ->
             runOnUiThread { if (!isDestroyed) { status = message; statusView?.text = message + "\n" + rt.lastStats } }
@@ -134,6 +141,7 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(out)
         out.putString("screen", screen); out.putString("text", testText); out.putInt("speed", testSpeed)
         out.putString("benchmarkText", benchmarkText)
+        out.putString("comparisonId", comparisonId); out.putString("sampleToExport", sampleToExport)
         out.putInt("language", testLanguage); out.putInt("temperature", temperature); out.putInt("topP", topP)
         out.putString("modelPage", modelPage?.name); out.putString("pendingImport", pendingImport?.name)
         out.putBoolean("editing", editing); out.putString("id", draftId); out.putString("name", draftName)
@@ -150,7 +158,14 @@ class MainActivity : Activity() {
         stopSample(); preview.close(); io.shutdown(); super.onDestroy()
     }
     @Deprecated("Activity back navigation")
-    override fun onBackPressed() { if (screen == "Benchmark") navigate("Test") else super.onBackPressed() }
+    override fun onBackPressed() {
+        when (screen) {
+            "Comparison" -> navigate("Saved comparisons")
+            "Saved comparisons" -> navigate("Benchmark")
+            "Benchmark" -> navigate("Test")
+            else -> super.onBackPressed()
+        }
+    }
 
     private fun dp(n: Int) = (n * resources.displayMetrics.density + 0.5f).toInt()
     private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -237,7 +252,7 @@ class MainActivity : Activity() {
         sampleFocus = null
     }
     private fun playSample(file: File) {
-        require(file.isFile) { "This benchmark WAV is unavailable. Run the benchmark again." }
+        require(file.isFile) { "This recording is unavailable" }
         preview.stop()
         stopSample()
         val player = MediaPlayer()
@@ -259,7 +274,7 @@ class MainActivity : Activity() {
             player.setOnCompletionListener { if (samplePlayer === it) stopSample() }
             player.setOnErrorListener { source, _, _ ->
                 if (samplePlayer === source) stopSample()
-                if (!isDestroyed) alert("Android could not play this benchmark WAV")
+                if (!isDestroyed) alert("Android could not play this recording")
                 true
             }
             player.setOnPreparedListener { if (samplePlayer === it) it.start() }
@@ -286,7 +301,8 @@ class MainActivity : Activity() {
         if (busy) label(page, busyText, color = accent)
         when (screen) {
             "Home" -> home(); "Voices" -> voices(); "Test" -> test(); "Models" -> models()
-            "Benchmark" -> benchmark(); else -> settings()
+            "Benchmark" -> benchmark(); "Saved comparisons" -> comparisonHistory()
+            "Comparison" -> comparison(); else -> settings()
         }
         val nav = row()
         nav.setBackgroundColor(card); root.addView(nav)
@@ -415,6 +431,7 @@ class MainActivity : Activity() {
         val installed = BackendId.values().filter { rt.model(it).ready }
         val setup = block()
         label(setup, "Compare installed engines", 20, ink, true)
+        button(setup, "Saved comparisons") { navigate("Saved comparisons") }
         label(setup, if (installed.isEmpty()) "Install a model to benchmark it" else installed.joinToString("  ·  ") { it.label })
         if (state.running) {
             label(setup, state.voiceName, color = accent)
@@ -432,6 +449,7 @@ class MainActivity : Activity() {
                 }.show()
             }
             field(setup, "Japanese text", benchmarkText, 2) { benchmarkText = it }
+            label(setup, "Each run keeps the prompt, reference recording, generated WAVs and measurements on this device.")
             button(setup, "Run cold and warm passes", profile != null && installed.isNotEmpty() && !ModelTransfer.busy) {
                 require(benchmarkText.isNotBlank() && benchmarkText.length <= TextToSpeech.getMaxSpeechInputLength()) {
                     "Enter a Japanese sentence within Android’s utterance length limit"
@@ -441,25 +459,132 @@ class MainActivity : Activity() {
             }
             benchmarkStatus = label(setup, state.message)
         }
-        if (state.results.isNotEmpty() || state.failures.isNotEmpty()) {
-            val result = block()
-            label(result, "Results · ${state.voiceName}", 20, ink, true)
-            label(result, state.sentence)
-            for (failed in state.failures) label(result, "${failed.backendId.label} · ${failed.message}")
-        }
-        for (measure in state.results) {
-            val item = block()
-            label(item, measure.backendId.label, 20, ink, true)
-            label(item, "${measure.provider} · ${measure.modelBytes / 1048576} MiB model")
-            for ((title, pass) in listOf("Cold" to measure.cold, "Warm" to measure.warm)) {
-                label(item, title, 17, ink, true)
-                label(item, "First PCM · ${pass.firstPcmMs} ms\nTotal · ${pass.totalMs} ms\nPreparation · ${pass.preparationMs} ms\nSynthesis · ${pass.synthesisMs} ms")
-                label(item, String.format(Locale.ROOT, "Audio · %.2f s   RTF · %.2f", pass.durationSeconds, pass.realTimeFactor))
-                if (pass.peakPssKiB > 0) label(item, "Peak process PSS · ${pass.peakPssKiB / 1024} MiB")
-                button(item, "Play " + title.lowercase(Locale.ROOT) + " WAV", !state.running && pass.output.isFile) { playSample(pass.output) }
-            }
+        state.comparisonId?.takeIf { !state.running && rt.comparisons.directory(it).isDirectory }?.let { id ->
+            button(setup, "Review and rate this comparison") { openComparison(id) }
         }
         if (!state.running && (profile != null || state.results.isNotEmpty())) button(page, "Stop playback") { stopSample() }
+    }
+
+    private fun openComparison(id: String) {
+        comparisonId = id
+        navigate("Comparison")
+    }
+
+    private fun comparisonHistory() {
+        val entries = rt.comparisons.list()
+        if (entries.isEmpty()) label(page, "Run a benchmark to save your first comparison.")
+        for (entry in entries) {
+            val box = block()
+            label(box, entry.voice, 19, ink, true)
+            label(box, DateFormat.getDateTimeInstance().format(Date(entry.created)))
+            label(box, entry.prompt)
+            val running = rt.benchmarkState.let { it.running && it.comparisonId == entry.id }
+            button(box, if (running) "Recording passes…" else "Review comparison") {
+                if (running) navigate("Benchmark") else openComparison(entry.id)
+            }
+        }
+    }
+
+    private fun comparison() {
+        val id = comparisonId
+        val m = id?.let { runCatching { rt.comparisons.read(it) }.getOrNull() }
+        if (id == null || m == null) {
+            label(page, "This comparison is unavailable.")
+            button(page, "Saved comparisons") { navigate("Saved comparisons") }
+            return
+        }
+        val reference = m.getString("reference")
+        val header = block()
+        label(header, m.getString("voice"), 20, ink, true)
+        label(header, m.getString("prompt"), color = ink)
+        label(header, m.getString("status"))
+        label(header, "Reference · " + m.getString("sourceName"))
+        label(header, m.getString("transcript"))
+        button(header, "Play original reference") { playSample(rt.comparisons.audio(id, reference)) }
+        button(header, "Stop playback") { stopSample() }
+        val failures = m.getJSONArray("failures")
+        for (n in 0 until failures.length()) {
+            val err = failures.getJSONObject(n)
+            label(header, err.getString("engine") + " · " + err.getString("message"))
+        }
+        val passes = m.getJSONArray("passes")
+        for (index in 0 until passes.length()) {
+            val pass = passes.getJSONObject(index)
+            val wav = pass.getString("wav")
+            val engine = BackendId.valueOf(pass.getString("engine"))
+            val box = block()
+            label(box, engine.label + " · " + pass.getString("pass"), 19, ink, true)
+            label(box, pass.getString("provider"))
+            val playback = row().also { box.addView(it) }
+            button(playback, "A · Reference") { playSample(rt.comparisons.audio(id, reference)) }
+            button(playback, "B · Generated") { playSample(rt.comparisons.audio(id, wav)) }
+            button(box, "Stop playback") { stopSample() }
+            label(box, "First PCM ${pass.getLong("firstPcmMs")} ms · Total ${pass.getLong("totalMs")} ms\n" +
+                "Preparation ${pass.getLong("preparationMs")} ms · Synthesis ${pass.getLong("synthesisMs")} ms")
+            label(box, String.format(Locale.ROOT, "Audio %.2f s · RTF %.2f · Peak process PSS %.1f MiB",
+                pass.getDouble("durationSeconds"), pass.getDouble("realTimeFactor"), pass.getLong("peakPssKiB") / 1024.0))
+            val ratings = pass.getJSONObject("humanRatings")
+            if (ratings.length() > 0) label(box, ComparisonStore.ratingNames.entries.filter { ratings.has(it.key) }
+                .joinToString("\n") { "${it.value} · ${ratings.getInt(it.key)}/5" })
+            button(box, "Rate this recording") { rateSample(id, wav, ratings) }
+            button(box, "Battery and thermal measurements") { alert(deviceSummary(pass)) }
+            button(box, "Export this WAV", !busy) {
+                sampleToExport = wav
+                create(COMPARISON_WAV, "audio/wav", "${id.take(8)}-$wav")
+            }
+        }
+        val files = block()
+        button(files, "Export ZIP with reference, WAVs and ratings", !busy) {
+            create(COMPARISON_ZIP, "application/zip", "comparison-$id.zip")
+        }
+        button(files, "Delete saved comparison", !busy) {
+            confirm("Delete this comparison, its saved recordings, ratings and measurements?") {
+                stopSample()
+                background("Deleting comparison…", { rt.comparisons.delete(id) }) { navigate("Saved comparisons") }
+            }
+        }
+    }
+
+    private fun deviceSummary(pass: JSONObject): String {
+        val before = pass.optJSONObject("deviceBefore")
+        val after = pass.optJSONObject("deviceAfter")
+        val thermal = listOf("none", "light", "moderate", "severe", "critical", "emergency", "shutdown")
+        fun value(o: JSONObject?, key: String): String {
+            if (o == null || o.isNull(key)) return "unavailable"
+            return when (key) {
+                "thermalStatus" -> thermal.getOrNull(o.getInt(key)) ?: o.getString(key)
+                "plugged" -> when (o.getInt(key)) { 0 -> "battery"; 1 -> "AC"; 2 -> "USB"; 4 -> "wireless"; else -> "external" }
+                else -> o.get(key).toString()
+            }
+        }
+        val fields = mapOf("capacityPercent" to "Battery (%)", "chargeMicroAh" to "Charge (µAh)",
+            "energyNanoWh" to "Remaining energy (nWh)", "currentMicroA" to "Current (µA)",
+            "plugged" to "Power source", "batteryTempC" to "Battery temperature (°C)",
+            "thermalStatus" to "Android thermal status")
+        return "Whole-device readings before → after the pass, including preparation.\n\n" +
+            fields.entries.joinToString("\n") { (key, name) -> "$name · ${value(before, key)} → ${value(after, key)}" }
+    }
+
+    private fun rateSample(id: String, wav: String, current: JSONObject) {
+        val panel = column().apply { setPadding(dp(20), 0, dp(20), 0) }
+        label(panel, "Listen to both recordings. Score each quality from 1 (poor) to 5 (excellent).")
+        val levels = listOf("Unrated", "1", "2", "3", "4", "5")
+        val choices = ComparisonStore.ratingNames.mapValues { (key, title) ->
+            label(panel, title, 15, ink, true)
+            Spinner(this).also { choice ->
+                choice.contentDescription = title
+                choice.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, levels)
+                choice.setSelection(current.optInt(key, 0))
+                panel.addView(choice)
+            }
+        }
+        AlertDialog.Builder(this).setTitle("Listening scores").setView(ScrollView(this).apply { addView(panel) })
+            .setNegativeButton("Cancel", null).setPositiveButton("Save scores") { _, _ ->
+                guarded {
+                    rt.comparisons.rate(id, wav, choices.mapValues { it.value.selectedItemPosition }.filterValues { it > 0 })
+                    render()
+                }
+            }.show()
     }
     private fun models() {
         val item = block()
@@ -628,11 +753,22 @@ class MainActivity : Activity() {
                         file.inputStream().use { input -> contentResolver.openOutputStream(uri, "wt")!!.use { input.copyTo(it) } }
                     })
                 }
+                COMPARISON_WAV, COMPARISON_ZIP -> {
+                    val id = requireNotNull(comparisonId) { "Choose a saved comparison" }
+                    val name = sampleToExport
+                    background("Exporting comparison…", {
+                        requireNotNull(contentResolver.openOutputStream(uri, "wt")) { "Cannot open the selected document" }.use { output ->
+                            if (code == COMPARISON_ZIP) rt.comparisons.export(id, output)
+                            else rt.comparisons.audio(id, requireNotNull(name)).inputStream().use { it.copyTo(output) }
+                        }
+                    })
+                }
             }
         }
     }
     private companion object {
         const val AUDIO = 10; const val IMAGE = 11; const val TRANSCRIPT = 12; const val MODEL_DIR = 13
         const val MODEL_ZIP = 14; const val IMPORT_PROFILE = 15; const val EXPORT_PROFILE = 16; const val EXPORT_WAV = 17
+        const val COMPARISON_WAV = 18; const val COMPARISON_ZIP = 19
     }
 }

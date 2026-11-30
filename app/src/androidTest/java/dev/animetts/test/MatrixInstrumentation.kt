@@ -35,6 +35,17 @@ class MatrixInstrumentation : Instrumentation() {
             val models = ModelManager(targetContext)
             val profiles = ProfileStore(targetContext)
             when (arguments.getString("mode")) {
+                "fish-dac" -> {
+                    check(models.ready) { "Install the verified Fish Audio model before benchmarking its DAC" }
+                    val threads = arguments.getString("threads", "4").toInt().also { require(it in 1..8) }
+                    val (timings, phases) = runFishDacValidation(models.modelDir, File(input, "fish-dac"), output, threads) { row ->
+                        sendStatus(1, Bundle().apply { putString("progress", row) })
+                    }
+                    result.putString("timings", timings)
+                    result.putString("phases", phases)
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
                 "install-pocket", "install-model" -> {
                     val id = arguments.getString("backend")?.let(BackendId::valueOf) ?: BackendId.POCKET
                     require(id != BackendId.FISH)
@@ -85,6 +96,16 @@ class MatrixInstrumentation : Instrumentation() {
                     }
                     val state = rt.benchmarkState
                     check(rt.backend == selected)
+                    val id = requireNotNull(state.comparisonId) { state.message }
+                    result.putString("comparison_id", id)
+                    val saved = rt.comparisons.read(id)
+                    check(saved.getString("prompt") == state.sentence && saved.getString("referenceSha256") == profile.audioHash)
+                    if (arguments.getString("exportComparison") == "true") {
+                        check(output.isDirectory || output.mkdirs())
+                        val archive = File(output, "comparison-$id.zip")
+                        archive.outputStream().use { rt.comparisons.export(id, it) }
+                        result.putString("comparison_archive", archive.absolutePath)
+                    }
                     check(state.failures.isEmpty() && state.results.size == installed) {
                         state.failures.joinToString { "${it.backendId}: ${it.message}" }.ifEmpty { state.message }
                     }

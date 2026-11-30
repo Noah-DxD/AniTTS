@@ -39,6 +39,7 @@ internal class Runtime private constructor(val context: Context) {
     fun model(id: BackendId): ModelManager = packs.getValue(id)
     fun supports(locale: Locale, id: BackendId = backend): Boolean = id == BackendId.FISH || locale.language == "ja"
     val profiles = ProfileStore(context)
+    val comparisons = ComparisonStore(File(context.noBackupFilesDir, "comparisons"))
     private val worker = Executors.newSingleThreadExecutor()
     private val cache = AudioCache(File(context.cacheDir, "speech"))
     private val log = File(context.filesDir, "performance.log")
@@ -69,12 +70,12 @@ internal class Runtime private constructor(val context: Context) {
         synchronized(this) { engine?.close(); engine = null }
         provider = "Unloaded"
     }
-    private fun open(id: BackendId): InferenceBackend {
+    private fun open(id: BackendId, threads: Int = prefs.threads): InferenceBackend {
         val pack = model(id)
         check(pack.ready) { "Install and verify ${id.label} first" }
-        if (engine?.id != id || prefs.threads != threadCount) {
+        if (engine?.id != id || threads != threadCount) {
             unload()
-            threadCount = prefs.threads
+            threadCount = threads
             val opened = createBackend(id, pack, threadCount)
             synchronized(this) { engine = opened }
             provider = opened.provider
@@ -141,23 +142,39 @@ internal class Runtime private constructor(val context: Context) {
         val profile = requireNotNull(profiles.list().firstOrNull { it.id == profileId }) { "Choose a voice profile" }
         require(text.isNotBlank()) { "Choose a sentence" }
         val targets = BackendId.entries.filter { model(it).ready }.map {
-            BackendBenchmark.Target(it, model(it).totalBytes)
+            BackendBenchmark.Target(it, model(it).totalBytes, model(it).revision)
         }
         check(targets.isNotEmpty()) { "Install a model before benchmarking" }
         val job = Job()
+        val threads = prefs.threads
+        val settings = GenerationSettings(seed = 42L)
         check(benchmarking.compareAndSet(null, job)) { "A benchmark is already running" }
         warming.getAndSet(null)?.let(::cancel)
         benchmarkState = BackendBenchmark.State(
             running = true, message = "Waiting for the inference worker", sentence = text, voiceName = profile.name
         )
         worker.execute {
+            var comparisonId: String? = null
             try {
                 synchronized(this) { owner = job }
                 unload()
-                BackendBenchmark.run(text, profile, profiles, targets, File(context.cacheDir, "benchmarks"),
-                    GenerationSettings(seed = 42L), ::open, ::unload, job.stopped::get) {
-                    benchmarkState = it
+                if (job.stopped.get()) throw CancellationException("Benchmark cancelled")
+                val id = comparisons.begin(profile, text, targets, threads, settings, job.stopped::get)
+                comparisonId = id
+                val reference = comparisons.audio(id, comparisons.read(id).getString("reference"))
+                val result = BackendBenchmark.run(text, profile.copy(audio = reference), profiles, targets,
+                    comparisons.directory(id), settings, { open(it, threads) }, ::unload, job.stopped::get,
+                    { runCatching { DeviceReading.sample(context) }.getOrNull() },
+                    { target, provider, kind, pass -> comparisons.recordPass(id, target, provider, kind, pass) }) {
+                    if (it.running) benchmarkState = it.copy(comparisonId = id)
                 }
+                comparisons.finish(id, result)
+                benchmarkState = result.copy(comparisonId = id)
+            } catch (e: Exception) {
+                val failed = benchmarkState.copy(running = false, message = e.message ?: "Comparison failed",
+                    comparisonId = comparisonId)
+                comparisonId?.let { runCatching { comparisons.finish(it, failed) } }
+                benchmarkState = failed
             } finally {
                 synchronized(this) { if (owner === job) owner = null }
                 benchmarking.compareAndSet(job, null)

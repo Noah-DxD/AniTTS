@@ -50,6 +50,8 @@ Open **Home → Android TTS settings** and select **Anime Voice** as the preferr
 
 ## Galaxy S25 Ultra results
 
+The v0.4 development branch builds on the verified v0.3 streaming work. The current stable release is v0.2.0. The reports cover desktop model audition, saved listening comparisons, the Galaxy Fish decoder experiment, and Pocket streaming. [v0.4 voice quality report](docs/V0.4-VOICE-QUALITY.md) · [v0.3 inference benchmark](docs/V0.3-INFERENCE-BENCHMARK.md)
+
 These are historical CPU measurements from the development device. The table shows a matched Japanese prompt and one navigation-style reference. Cold starts with an unloaded engine. Warm reuses the loaded engine and prepared voice. Both passes bypass cached utterances and fallback. First PCM measures delivery to the synthesis callback.
 
 | Engine | Cold first PCM | Warm first PCM | Cold total | Warm total | Cold / warm peak PSS |

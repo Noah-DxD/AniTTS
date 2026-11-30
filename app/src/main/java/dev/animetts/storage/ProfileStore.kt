@@ -12,7 +12,7 @@ import java.util.UUID
 
 data class VoiceProfile(
     val id: String, val name: String, val transcript: String, val audio: File, val image: File?,
-    val audioHash: String, val settings: JSONObject
+    val audioHash: String, val settings: JSONObject, val sourceName: String = audio.name
 )
 
 class ProfileStore(context: Context) {
@@ -243,7 +243,8 @@ class ProfileStore(context: Context) {
             require(hash.matches(it))
             File(dir, "image-$it").also { file -> require(file.isFile) }
         }
-        return VoiceProfile(dir.name, meta.getString("name"), meta.getString("transcript"), audio, image, audioHash, meta.getJSONObject("settings"))
+        return VoiceProfile(dir.name, meta.getString("name"), meta.getString("transcript"), audio, image,
+            audioHash, meta.getJSONObject("settings"), meta.optString("sourceName", audio.name))
     }
 
     companion object {
