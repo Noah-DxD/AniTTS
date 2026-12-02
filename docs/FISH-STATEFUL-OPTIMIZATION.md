@@ -64,6 +64,38 @@ The split probe still runs that attention transformer over all available codes. 
 
 The slow autoregressive reference cache is a separate optimization. Today a 56-tensor FP32 state uses about 224 KiB per prefix position, with the app's 1,024-position cap allowing about 224 MiB. It is reused only for the same packed reference and requests of at most eight text tokens. ONNX dynamic activation quantization can change results when reference and target are batched differently. Keep a separate exact-reference path keyed by conversion revision, reference content and transcript, dtype and layout. Compare logits, generated acoustic codes and speech when evaluating expanded reuse or reduced precision. A fixed slow-decode KV bucket also needs an explicit valid-position mask and write cursor. Changing the symbolic dimension or padding its current cache with zeros leaves the padded entries visible to attention. [Current cache and request policy](../app/src/main/java/dev/animetts/engine/FishEngine.kt) · [Pinned graph contract](graph-contracts.json)
 
+### Stateful desktop proof of concept
+
+The probe rewires the pinned decoder's eight attention layers to accept earlier keys and values. It evaluates queries for new acoustic frames, supplies their absolute RoPE positions, and replaces the shared mask with a causal 128-position window over cached and new frames. After each call, it retains up to 128 positions per layer and ten conditioned latent frames for the vocoder. The retained FP32 attention tensors total 8 MiB at capacity, and the ten latent frames total 40 KiB. Temporary graph buffers and concatenation copies contribute additional memory.
+
+A Windows desktop run used ONNX Runtime 1.27.0 CPU with four threads and deterministic synthetic codebooks. It compared each new chunk against the corresponding part of the unmodified growing-prefix attention graph. The final chunk covered cache rollover past 128 positions. The complete PCM was compared with the original unsplit decoder.
+
+| Total frames at checkpoint | New frames | Full-prefix head | Stateful head | Bounded vocoder |
+| ---: | ---: | ---: | ---: | ---: |
+| 8 | 8 | 267.87 ms | 45.80 ms | 858.81 ms |
+| 28 | 20 | 75.16 ms | 74.49 ms | 2,862.48 ms |
+| 68 | 40 | 244.82 ms | 98.37 ms | 5,879.52 ms |
+| 92 | 24 | 216.95 ms | 61.07 ms | 3,280.92 ms |
+| 132 | 40 | 362.66 ms | 86.03 ms | 5,016.67 ms |
+| 172 | 40 | 448.10 ms | 182.51 ms | 5,423.23 ms |
+| **Total** | **172** | **1,615.55 ms** | **548.27 ms** | **23,321.63 ms** |
+
+The measured attention and codebook stage used 66% less time across the six checkpoints. Maximum conditioned latent error was `9.54e-7`. Of 352,256 output samples, 663 differed by one PCM16 count. The bounded vocoder still dominated the measured CPU time. The timings cover runtime calls in a single desktop pass. They exclude session loading, host cache copies, speech generation, and playback. The app continues to use the original Fish decoder. [Stateful DAC probe](../tools/fish_dac_stateful.py)
+
+The desktop benchmark also captured the original engine's 96 acoustic frames for one Japanese navigation utterance, using a local 6.6 s reference clip and seed 42. A four-thread CPU replay at 8, 28, 68 and 96 frames measured 334.66 ms for the full-prefix head, 200.13 ms for the stateful head, and 7,854.56 ms for the bounded vocoder. The first checkpoint's head fell from 36.68 ms to 26.86 ms. The maximum latent error was `9.54e-7`. Of 196,608 samples (4.458 s), 439 differed by one PCM16 count. Both replays also matched the benchmark's emitted PCM to within one count. This was one ordered, decoder-only desktop pass on actual speech codes. Stateful device latency and listening quality remain unverified. The input and audition files were saved privately.
+
+With Python, NumPy, ONNX 1.20.0 and ONNX Runtime 1.27.0 installed, run the probe against the pinned model into a new private directory. The extracted graphs use the existing external weight offsets.
+
+```powershell
+python tools/fish_dac_stateful.py .work/model .work/fish-dac-stateful --threads 4
+```
+
+To replay generated speech, capture the final `indices` array passed to `dac_decoder` for one complete segment in a private copy of the desktop Fish benchmark. Save the array in NumPy format with shape `[1, 10, frames]` and integer values. The probe follows the app's 8-frame first emission, 20-frame second emission, 40-frame steady cadence, and final flush. It saves the original and stateful PCM as separate WAV files beside the derived graphs.
+
+```powershell
+python tools/fish_dac_stateful.py .work/model .work/fish-dac-real --threads 4 --codes .work/private/generated.npy
+```
+
 ## Fixed shapes, quantization and Adreno
 
 The desktop 32-frame bucket fixed the input and output lengths. Right-padding an 8- or 28-frame input with either zero or high legal codes preserved the valid prefix to within one PCM16 unit, with peak float error `1.04e-6`. The padded 8-frame call took 1.79–2.02 s, versus 0.56 s for the dynamic graph. This is a compatibility test for a future execution provider. Keep the CPU's dynamic shape for short requests. A fixed provider test should try the convolution suffix first, with separate buckets for typical emission sizes and confirmed on-device node placement. The full fixed graph still requires shape folding for its causal mask and review of unsupported operators. [ORT shape tool](https://onnxruntime.ai/docs/tutorials/mobile/helpers/make-dynamic-shape-fixed.html) · [QNN partitioning and requirements](https://github.com/onnxruntime/onnxruntime-qnn/blob/main/docs/execution_providers/QNN-ExecutionProvider.md#model-requirements)
