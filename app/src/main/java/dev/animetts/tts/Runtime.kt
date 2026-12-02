@@ -138,10 +138,12 @@ internal class Runtime private constructor(val context: Context) {
         benchmarking.get()?.let(::cancel)
     }
 
-    fun startBenchmark(text: String, profileId: String) {
+    fun startBenchmark(text: String, profileId: String, engines: Set<BackendId>? = null) {
         val profile = requireNotNull(profiles.list().firstOrNull { it.id == profileId }) { "Choose a voice profile" }
         require(text.isNotBlank()) { "Choose a sentence" }
-        val targets = BackendId.entries.filter { model(it).ready }.map {
+        val installed = BackendId.entries.filter { model(it).ready }
+        require(engines == null || installed.containsAll(engines)) { "Install the requested comparison engines first" }
+        val targets = installed.filter { engines == null || it in engines }.map {
             BackendBenchmark.Target(it, model(it).totalBytes, model(it).revision)
         }
         check(targets.isNotEmpty()) { "Install a model before benchmarking" }

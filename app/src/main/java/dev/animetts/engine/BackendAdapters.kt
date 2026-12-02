@@ -8,7 +8,9 @@ import java.io.File
 
 internal fun createBackend(id: BackendId, model: ModelManager, threads: Int): InferenceBackend = when (id) {
     BackendId.FISH -> FishBackend(model.modelDir, threads)
-    BackendId.POCKET, BackendId.QWEN -> GgufBackend(id, model.modelDir, model.revision, threads)
+    BackendId.POCKET -> GgufBackend(id, model, threads, "pocket-tts-ja-q8_0.gguf", "codec-q8_0-lm-q8_0.gguf")
+    BackendId.POCKET_BF16 -> GgufBackend(id, model, threads, "pocket-tts-ja-bf16.gguf", "codec-bf16.gguf")
+    BackendId.QWEN -> GgufBackend(id, model, threads, "qwen3-tts-0.6b-q4_0.gguf", "codec-q8_0-lm-q4_k_m.gguf")
 }
 
 private data class FishVoice(val reference: Reference) : VoiceCondition
@@ -32,13 +34,18 @@ private class FishBackend(dir: File, threads: Int) : InferenceBackend {
 
 private data class GgufVoice(val cache: File) : VoiceCondition
 
-private class GgufBackend(override val id: BackendId, dir: File, private val revision: String, threads: Int) : InferenceBackend {
-    private val engine = PocketEngine(dir, threads, qwen = id == BackendId.QWEN)
+private class GgufBackend(
+    override val id: BackendId, private val model: ModelManager, threads: Int, backbone: String, codec: String
+) : InferenceBackend {
+    private val engine = PocketEngine(
+        File(model.modelDir, backbone), File(model.modelDir, codec), threads,
+        qwen = id == BackendId.QWEN, buffered = id == BackendId.POCKET_BF16
+    )
     override val provider = "codec.cpp CPU · ${engine.cpuThreads} threads"
 
     override fun preload(cancelled: () -> Boolean) = Unit // Native construction loads the complete session.
     override fun prepare(profile: VoiceProfile, store: ProfileStore, cancelled: () -> Boolean): VoiceCondition =
-        GgufVoice(store.ggufCondition(profile, id, revision, cancelled) { samples, output ->
+        GgufVoice(store.ggufCondition(profile, id, model.revision, cancelled) { samples, output ->
             engine.prepare(samples, id.sampleRate, profile.transcript, output, cancelled)
         })
     override fun warm(voice: VoiceCondition, cancelled: () -> Boolean) = Unit

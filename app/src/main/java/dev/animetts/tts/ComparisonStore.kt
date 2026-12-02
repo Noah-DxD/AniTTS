@@ -107,6 +107,8 @@ internal class ComparisonStore(private val root: File) {
             .put("firstAndTotalIncludePreparation", kind == "cold")
             .put("firstPcmMs", pass.firstPcmMs).put("totalMs", pass.totalMs)
             .put("preparationMs", pass.preparationMs).put("synthesisMs", pass.synthesisMs)
+            .put("modelLoadMs", pass.modelLoadMs).put("referenceConditioningMs", pass.referenceConditioningMs)
+            .put("pcmCallbacks", pass.pcmCallbacks).put("maxPlaybackGapMs", pass.maxPlaybackGapMs)
             .put("durationSeconds", pass.durationSeconds).put("realTimeFactor", pass.realTimeFactor)
             .put("peakPssKiB", pass.peakPssKiB)
             .put("deviceBefore", pass.deviceBefore?.json() ?: JSONObject.NULL)
