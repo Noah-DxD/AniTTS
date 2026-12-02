@@ -2,7 +2,28 @@
 
 This history records public releases and earlier development milestones.
 
-## [0.4.0] - 2026-12-15
+## 0.5.0-rc1
+
+### Added
+
+- Experimental Pocket Japanese BF16 with a six-layer BF16 backbone and BF16 codec, offered as a separate 236 MB model pack alongside Pocket Q8.
+- Separate BF16 reference conditioning and speech cache entries with independent model installation and deletion.
+- Japanese comparison presets for short turns, long directions with place names, conversation and expressive speech.
+- Saved comparison metrics for model loading, reference conditioning, PCM blocks and estimated playback gaps.
+
+### Changed
+
+- BF16 uses buffered playback on Android. The Galaxy's progressive BF16 trial produced audible-gap risks while CPU generation fell behind playback. Pocket Q8 keeps progressive playback.
+
+### Research
+
+- Added Galaxy voice and latency comparisons for Pocket Q8 and BF16, including full and short reference recordings.
+- Evaluated Irodori v4.1 Small MeanFlow, Fun-CosyVoice3 and VoxCPM2 as separate experiments.
+- Measured persistent Fish DAC attention state and bounded vocoder history in a desktop component probe. The app retains the existing Fish CPU decoder.
+
+[v0.5 comparison methods and results](docs/V0.5-HIGH-QUALITY-ENGINES.md)
+
+## [0.4.0] - 2026-11-30
 
 ### Added
 

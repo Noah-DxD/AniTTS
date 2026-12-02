@@ -130,6 +130,7 @@ class ProfileStore(context: Context) {
         require(backend != BackendId.FISH && revision.matches(Regex("[0-9a-f]{40}")))
         val name = when (backend) {
             BackendId.POCKET -> "pocket-raw24k-v2-$revision"
+            BackendId.POCKET_BF16 -> "pocket-bf16-raw24k-v2-$revision"
             BackendId.QWEN -> "qwen-raw24k-v1-$revision"
             BackendId.FISH -> error("Fish uses reference tokens")
         }

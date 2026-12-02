@@ -33,7 +33,8 @@ class ComparisonStoreTest {
         profile.audio.writeText("changed later")
         val wav = File(store.directory(id), "pocket-cold.wav").apply { writeBytes(byteArrayOf(4, 5, 6)) }
         val reading = DeviceReading(80, 1000, null, -1250, 0, 33.5, 1)
-        val pass = BackendBenchmark.Pass(120, 1000, 100, 900, 3.0, 4000, wav, reading, null)
+        val pass = BackendBenchmark.Pass(120, 1000, 100, 900, 3.0, 4000, wav, reading, null,
+            modelLoadMs = 90, referenceConditioningMs = 10, pcmCallbacks = 6, maxPlaybackGapMs = 12)
         store.recordPass(id, target, "codec.cpp CPU · 4 threads", "cold", pass)
         store.finish(id, BackendBenchmark.State(message = "Benchmark cancelled"))
         val scores = mapOf("resemblance" to 3, "pronunciation" to 4)
@@ -49,6 +50,10 @@ class ComparisonStoreTest {
         val row = m.getJSONArray("passes").getJSONObject(0)
         assertEquals(digestFile(wav), row.getString("sha256"))
         assertEquals(0.3, row.getDouble("realTimeFactor"), 1e-8)
+        assertEquals(90L, row.getLong("modelLoadMs"))
+        assertEquals(10L, row.getLong("referenceConditioningMs"))
+        assertEquals(6, row.getInt("pcmCallbacks"))
+        assertEquals(12L, row.getLong("maxPlaybackGapMs"))
         assertEquals(3, row.getJSONObject("humanRatings").getInt("resemblance"))
         assertFalse(row.getJSONObject("humanRatings").has("naturalness"))
         assertTrue(row.isNull("deviceAfter"))
@@ -67,6 +72,27 @@ class ComparisonStoreTest {
         assertEquals(4, exported.getJSONArray("passes").getJSONObject(0).getJSONObject("humanRatings").getInt("pronunciation"))
         reopened.rate(id, wav.name, emptyMap())
         assertEquals(0, reopened.read(id).getJSONArray("passes").getJSONObject(0).getJSONObject("humanRatings").length())
+    }
+
+    @Test fun pocketVariantsKeepSeparateConfigurationsAndWavFilesInOneComparison() {
+        val store = ComparisonStore(temp.newFolder())
+        val bf16 = BackendBenchmark.Target(BackendId.POCKET_BF16, 236202016L, target.revision)
+        val id = store.begin(profile(), prompt, listOf(target, bf16), 6, settings)
+        val q8Wav = File(store.directory(id), "pocket-cold.wav").apply { writeText("q8") }
+        val bf16Wav = File(store.directory(id), "pocket_bf16-cold.wav").apply { writeText("bf16") }
+        val pass = BackendBenchmark.Pass(200, 1000, 100, 900, 4.0, 4000, q8Wav)
+        store.recordPass(id, target, "codec.cpp CPU", "cold", pass)
+        store.recordPass(id, bf16, "codec.cpp CPU", "cold", pass.copy(output = bf16Wav))
+        store.finish(id, BackendBenchmark.State(message = "Benchmark complete"))
+        val comparison = store.read(id)
+        val configs = comparison.getJSONArray("configurations")
+        val results = comparison.getJSONArray("passes")
+        assertNotEquals(configs.getJSONObject(0).getString("cacheKey"), configs.getJSONObject(1).getString("cacheKey"))
+        assertEquals(bf16.modelBytes, configs.getJSONObject(1).getLong("modelBytes"))
+        assertEquals("POCKET", results.getJSONObject(0).getString("engine"))
+        assertEquals("POCKET_BF16", results.getJSONObject(1).getString("engine"))
+        assertEquals("q8", store.audio(id, results.getJSONObject(0).getString("wav")).readText())
+        assertEquals("bf16", store.audio(id, results.getJSONObject(1).getString("wav")).readText())
     }
 
     @Test fun independentRunsAndValidationKeepOriginalAndSiblingFiles() {

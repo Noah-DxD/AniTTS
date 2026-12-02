@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $assetsRoot = (Resolve-Path "$PSScriptRoot/../app/src/main/assets").Path
-$assets = @('model-int8.json', 'model-pocket.json', 'model-qwen.json')
+$assets = @('model-int8.json', 'model-pocket.json', 'model-pocket-bf16.json', 'model-qwen.json')
 $assets += Get-ChildItem -LiteralPath "$assetsRoot/licenses" -File -Filter '*.txt' | ForEach-Object { "licenses/$($_.Name)" }
 $libraries = @(
     'libanimetts_pocket.so', 'libcodec.so', 'libggml-base.so', 'libggml-cpu.so',

@@ -443,10 +443,12 @@ class MainActivity : Activity() {
             label(setup, profile?.let { "Active reference · ${it.name}" } ?: "Create or select a voice profile", color = accent)
             if (profile != null) button(setup, "Play active reference") { playSample(profile.audio) }
             button(setup, "Choose test sentence") {
-                AlertDialog.Builder(this).setTitle("Test sentence").setItems(arrayOf("Navigation", "Expressive")) { _, i ->
-                    benchmarkText = if (i == 0) BackendBenchmark.DEFAULT_SENTENCE else BackendBenchmark.EXPRESSIVE_SENTENCE
-                    render()
-                }.show()
+                val presets = BackendBenchmark.presets
+                AlertDialog.Builder(this).setTitle("Test sentence")
+                    .setItems(presets.map { it.first }.toTypedArray()) { _, i ->
+                        benchmarkText = presets[i].second
+                        render()
+                    }.show()
             }
             field(setup, "Japanese text", benchmarkText, 2) { benchmarkText = it }
             label(setup, "Each run keeps the prompt, reference recording, generated WAVs and measurements on this device.")
@@ -521,6 +523,12 @@ class MainActivity : Activity() {
             button(box, "Stop playback") { stopSample() }
             label(box, "First PCM ${pass.getLong("firstPcmMs")} ms · Total ${pass.getLong("totalMs")} ms\n" +
                 "Preparation ${pass.getLong("preparationMs")} ms · Synthesis ${pass.getLong("synthesisMs")} ms")
+            if (pass.getString("pass") == "cold" && pass.has("modelLoadMs")) {
+                label(box, "Model load ${pass.getLong("modelLoadMs")} ms · Reference conditioning ${pass.getLong("referenceConditioningMs")} ms")
+            }
+            if (pass.has("maxPlaybackGapMs")) {
+                label(box, "PCM blocks ${pass.getInt("pcmCallbacks")} · Estimated playback gap ${pass.getLong("maxPlaybackGapMs")} ms")
+            }
             label(box, String.format(Locale.ROOT, "Audio %.2f s · RTF %.2f · Peak process PSS %.1f MiB",
                 pass.getDouble("durationSeconds"), pass.getDouble("realTimeFactor"), pass.getLong("peakPssKiB") / 1024.0))
             val ratings = pass.getJSONObject("humanRatings")
@@ -594,6 +602,7 @@ class MainActivity : Activity() {
         label(item, when (id) {
             BackendId.FISH -> "INT8 slow transformer · FP32 fast transformer and DAC"
             BackendId.POCKET -> "Experimental · Japanese 6-layer Q8 · GGUF"
+            BackendId.POCKET_BF16 -> "Experimental · Japanese six-layer BF16 · Buffered playback"
             BackendId.QWEN -> "Japanese · Q4 GGUF backbone and Q8/Q4 codec · CPU"
         })
         val ready = model.ready
@@ -619,7 +628,7 @@ class MainActivity : Activity() {
         }
         label(item, when (id) {
             BackendId.FISH -> "Fish Audio S1-mini and the crobs808 ONNX conversion are licensed under CC BY-NC-SA 4.0."
-            BackendId.POCKET -> "Japanese model by takuma104, adapted from Kyutai Pocket TTS. Model license · CC BY 4.0."
+            BackendId.POCKET, BackendId.POCKET_BF16 -> "Japanese model by takuma104, adapted from Kyutai Pocket TTS. Model license · CC BY 4.0."
             BackendId.QWEN -> "Qwen3-TTS 0.6B Base by the Qwen team, converted to GGUF by BricksDisplay. Model license · Apache 2.0."
         })
         button(item, "Third-party licenses") {

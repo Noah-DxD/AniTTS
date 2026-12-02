@@ -1,4 +1,4 @@
-Pocket TTS Japanese six-layer model, GGUF Q8
+Pocket TTS Japanese six-layer model, GGUF Q8 and BF16 variants
 Model adaptation by takuma104 from Pocket TTS by Kyutai.
 https://github.com/takuma104/pocket-tts-ja
 https://huggingface.co/takuma104/pocket-tts-ja-cc

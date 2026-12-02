@@ -1,0 +1,9 @@
+{
+  "repo": "BricksDisplay/Pocket-TTS-ja-GGUF",
+  "revision": "91b310ef9615d6ae585b38ef67a9e9e9a0f0a42d",
+  "path": "",
+  "files": [
+    {"name": "pocket-tts-ja-bf16.gguf", "bytes": 159602688, "sha256": "de7005ed35943791245d73a8d4681b34b7371fa609174df4af11736c2efc3ba0"},
+    {"name": "codec-bf16.gguf", "bytes": 76599328, "sha256": "4179b2692cbd0a454229878d0b2faff922cb9f82150963585d555aa31853481f"}
+  ]
+}

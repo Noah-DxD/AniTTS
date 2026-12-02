@@ -50,10 +50,28 @@ class MatrixInstrumentation : Instrumentation() {
                     val id = arguments.getString("backend")?.let(BackendId::valueOf) ?: BackendId.POCKET
                     require(id != BackendId.FISH)
                     val model = ModelManager(targetContext, id)
-                    if (!model.ready) model.importZip(Uri.fromFile(File(input, "${id.archiveFolder}.zip")), { false }, { _, _ -> })
+                    if (!model.ready) {
+                        if (arguments.getString("source") == "download") {
+                            model.download({ false }, { _, _ -> })
+                        } else {
+                            model.importZip(Uri.fromFile(File(input, "${id.archiveFolder}.zip")), { false }, { _, _ -> })
+                        }
+                    }
                     check(model.ready && model.verify())
                     check(models.ready) { "Fish model disappeared during candidate installation" }
                     result.putLong("model_bytes", model.totalBytes)
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+                "check-bf16-removal" -> {
+                    val rt = Runtime.get(targetContext)
+                    val bf16 = rt.model(BackendId.POCKET_BF16)
+                    check(rt.backend != BackendId.POCKET_BF16 && bf16.ready)
+                    val otherPacks = BackendId.entries.filter { it != BackendId.POCKET_BF16 && rt.model(it).ready }
+                    check(BackendId.POCKET in otherPacks)
+                    rt.deleteModel(BackendId.POCKET_BF16)
+                    check(!bf16.ready && otherPacks.all { rt.model(it).ready })
+                    result.putString("models", "BF16 removed independently")
                     finish(Activity.RESULT_OK, result)
                     return
                 }
@@ -69,55 +87,7 @@ class MatrixInstrumentation : Instrumentation() {
                     return
                 }
                 "benchmark-backends" -> {
-                    val rt = Runtime.get(targetContext)
-                    val profile = arguments.getString("referenceSha256")?.let { sha ->
-                        requireNotNull(profiles.list().firstOrNull { it.audioHash.equals(sha, ignoreCase = true) }) {
-                            "No installed voice profile matches the requested reference hash"
-                        }
-                    } ?: requireNotNull(profiles.active()) { "No active voice profile" }
-                    val selected = rt.backend
-                    val installed = BackendId.entries.count { rt.model(it).ready }
-                    result.putString("profile", profile.name)
-                    result.putString("reference_sha256", profile.audioHash)
-                    rt.startBenchmark(arguments.getString("text", BackendBenchmark.DEFAULT_SENTENCE), profile.id)
-                    val limit = SystemClock.elapsedRealtime() + 360_000
-                    var message = ""
-                    while (rt.benchmarkState.running && SystemClock.elapsedRealtime() < limit) {
-                        val progress = rt.benchmarkState.message
-                        if (message != progress) {
-                            message = progress
-                            sendStatus(1, Bundle().apply { putString("progress", progress) })
-                        }
-                        SystemClock.sleep(100)
-                    }
-                    if (rt.benchmarkState.running) {
-                        rt.cancelBenchmark()
-                        error("Backend benchmark timed out")
-                    }
-                    val state = rt.benchmarkState
-                    check(rt.backend == selected)
-                    val id = requireNotNull(state.comparisonId) { state.message }
-                    result.putString("comparison_id", id)
-                    val saved = rt.comparisons.read(id)
-                    check(saved.getString("prompt") == state.sentence && saved.getString("referenceSha256") == profile.audioHash)
-                    if (arguments.getString("exportComparison") == "true") {
-                        check(output.isDirectory || output.mkdirs())
-                        val archive = File(output, "comparison-$id.zip")
-                        archive.outputStream().use { rt.comparisons.export(id, it) }
-                        result.putString("comparison_archive", archive.absolutePath)
-                    }
-                    check(state.failures.isEmpty() && state.results.size == installed) {
-                        state.failures.joinToString { "${it.backendId}: ${it.message}" }.ifEmpty { state.message }
-                    }
-                    for (measurement in state.results) {
-                        result.putString(measurement.backendId.name, measurement.provider)
-                        for ((name, pass) in listOf("cold" to measurement.cold, "warm" to measurement.warm)) {
-                            check(pass.output.isFile)
-                            result.putString("${measurement.backendId.name}_$name",
-                                "prep=${pass.preparationMs} first=${pass.firstPcmMs} total=${pass.totalMs} synth=${pass.synthesisMs} " +
-                                    "seconds=${pass.durationSeconds} rtf=${pass.realTimeFactor} pss_kib=${pass.peakPssKiB}")
-                        }
-                    }
+                    benchmarkBackends(input, output, result)
                     finish(Activity.RESULT_OK, result)
                     return
                 }
@@ -228,6 +198,85 @@ class MatrixInstrumentation : Instrumentation() {
             Log.e("AnimeTTSBench", "Benchmark failed", error)
             result.putString("failure", error.toString())
             finish(Activity.RESULT_CANCELED, result)
+        }
+    }
+
+    private fun benchmarkBackends(input: File, output: File, result: Bundle) {
+        val rt = Runtime.get(targetContext)
+        val profiles = rt.profiles
+        val selected = rt.backend
+        val activeBefore = profiles.active()?.id
+        val engines = arguments.getString("backends")?.split(',')?.map { BackendId.valueOf(it.trim()) }?.toSet()
+        val installed = engines?.size ?: BackendId.entries.count { rt.model(it).ready }
+        val sha = arguments.getString("referenceSha256")
+        val staged = arguments.getString("testReference")
+        require(sha == null || staged == null) { "Choose either an installed or a staged reference" }
+        val temporary = staged?.let { stem ->
+            require(stem.matches(Regex("[A-Za-z0-9_-]{1,48}"))) { "Invalid staged reference name" }
+            profiles.save("Comparison reference", File(input, "$stem.txt").readText().removePrefix("\uFEFF").trim(),
+                Uri.fromFile(File(input, "$stem.wav")), null)
+        }
+        try {
+            val profile = temporary ?: if (sha == null) requireNotNull(profiles.active()) { "No active voice profile" }
+            else requireNotNull(profiles.list().firstOrNull { it.audioHash.equals(sha, ignoreCase = true) }) {
+                "No installed voice profile matches the requested reference hash"
+            }
+            result.putString("profile", profile.name)
+            result.putString("reference_sha256", profile.audioHash)
+            rt.startBenchmark(arguments.getString("text", BackendBenchmark.DEFAULT_SENTENCE), profile.id, engines)
+            val limit = SystemClock.elapsedRealtime() + 360_000
+            var message = ""
+            while (rt.benchmarkState.running && SystemClock.elapsedRealtime() < limit) {
+                val progress = rt.benchmarkState.message
+                if (message != progress) {
+                    message = progress
+                    sendStatus(1, Bundle().apply { putString("progress", progress) })
+                }
+                SystemClock.sleep(100)
+            }
+            if (rt.benchmarkState.running) {
+                rt.cancelBenchmark()
+                error("Backend benchmark timed out")
+            }
+            val state = rt.benchmarkState
+            check(rt.backend == selected)
+            val id = requireNotNull(state.comparisonId) { state.message }
+            result.putString("comparison_id", id)
+            val saved = rt.comparisons.read(id)
+            check(saved.getString("prompt") == state.sentence && saved.getString("referenceSha256") == profile.audioHash)
+            if (arguments.getString("exportComparison") == "true") {
+                check(output.isDirectory || output.mkdirs())
+                val archive = File(output, "comparison-$id.zip")
+                archive.outputStream().use { rt.comparisons.export(id, it) }
+                result.putString("comparison_archive", archive.absolutePath)
+            }
+            check(state.failures.isEmpty() && state.results.size == installed) {
+                state.failures.joinToString { "${it.backendId}: ${it.message}" }.ifEmpty { state.message }
+            }
+            val pockets = setOf(BackendId.POCKET, BackendId.POCKET_BF16)
+            if (state.results.map { it.backendId }.containsAll(pockets)) {
+                val files = pockets.map { backend ->
+                    profiles.ggufCondition(profile, backend, rt.model(backend).revision, { false }) { _, _ ->
+                        error("Missing conditioning cache after synthesis for ${backend.name}")
+                    }
+                }
+                check(files.toSet().size == pockets.size) { "Pocket variants share a conditioning cache path" }
+                result.putString("pocket_conditioning", "independent verified caches")
+            }
+            for (measurement in state.results) {
+                result.putString(measurement.backendId.name, measurement.provider)
+                for ((name, pass) in listOf("cold" to measurement.cold, "warm" to measurement.warm)) {
+                    check(pass.output.isFile)
+                    result.putString("${measurement.backendId.name}_$name",
+                        "prep=${pass.preparationMs} first=${pass.firstPcmMs} total=${pass.totalMs} synth=${pass.synthesisMs} " +
+                            "seconds=${pass.durationSeconds} rtf=${pass.realTimeFactor} pss_kib=${pass.peakPssKiB} " +
+                            "model_load=${pass.modelLoadMs} reference=${pass.referenceConditioningMs} " +
+                            "pcm_blocks=${pass.pcmCallbacks} gap_ms=${pass.maxPlaybackGapMs}")
+                }
+            }
+        } finally {
+            if (temporary != null) rt.deleteProfile(temporary.id)
+            check(profiles.active()?.id == activeBefore) { "Comparison changed the active voice profile" }
         }
     }
 }

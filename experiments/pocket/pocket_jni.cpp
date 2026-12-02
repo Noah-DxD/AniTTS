@@ -19,6 +19,7 @@ struct Engine {
     std::unique_ptr<tts_runner_session, decltype(&tts_runner_free)> session{nullptr, tts_runner_free};
     std::atomic_bool stop{false};
     bool qwen = false;
+    bool buffered = false;
 };
 
 std::string bytes(JNIEnv* env, jbyteArray value) {
@@ -90,20 +91,22 @@ Java_dev_animetts_engine_pocket_PocketEngine_nativeCpuThreads(JNIEnv*, jobject, 
 }
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_dev_animetts_engine_pocket_PocketEngine_nativeOpen(JNIEnv* env, jobject, jbyteArray path, jint threads, jboolean qwen) {
+Java_dev_animetts_engine_pocket_PocketEngine_nativeOpenModel(JNIEnv* env, jobject, jbyteArray backbone,
+                                                             jbyteArray codec, jint threads, jboolean qwen, jboolean buffered) {
     try {
-        const auto dir = bytes(env, path);
         // The vendor informational logger includes raw prompts. Production
         // synthesis must never forward these to Android logcat or stderr.
         codec_log_set([](codec_log_level, const char*, void*) {}, nullptr);
         llama_log_set([](ggml_log_level, const char*, void*) {}, nullptr);
         tts_runner_params params;
-        params.codec_path = dir + (qwen ? "/codec-q8_0-lm-q4_k_m.gguf" : "/codec-q8_0-lm-q8_0.gguf");
-        params.backbone_path = dir + (qwen ? "/qwen3-tts-0.6b-q4_0.gguf" : "/pocket-tts-ja-q8_0.gguf");
+        params.codec_path = bytes(env, codec);
+        params.backbone_path = bytes(env, backbone);
+        if (env->ExceptionCheck()) return 0;
         params.n_threads = threads;
         params.use_gpu = false;
         auto engine = std::make_unique<Engine>();
         engine->qwen = qwen != JNI_FALSE;
+        engine->buffered = buffered != JNI_FALSE;
         std::string error;
         engine->session.reset(tts_runner_load(params, &error));
         if (!engine->session) throw std::runtime_error(error);
@@ -161,12 +164,21 @@ Java_dev_animetts_engine_pocket_PocketEngine_nativeRun(JNIEnv* env, jobject, jlo
         // On Galaxy S25 the larger Qwen chunk halves repeated decoder work.
         params.stream_chunk_ms = engine->qwen ? 600 : 160;
         params.segment_bytes = 320;
-        params.on_audio = [&](const float* pcm, int n, int rate, int channels) { return callback.emit(pcm, n, rate, channels); };
+        if (!engine->buffered) {
+            params.on_audio = [&](const float* pcm, int n, int rate, int channels) { return callback.emit(pcm, n, rate, channels); };
+        }
         tts_runner_result result;
         const bool ok = !callback.cancelled() && tts_runner_run(engine->session.get(), params, &result);
         if (env->ExceptionCheck()) return;
         if (callback.cancelled()) raise(env, "java/util/concurrent/CancellationException", "Cancelled Pocket synthesis");
         else if (!ok) throw std::runtime_error(result.error);
         else if (result.n_frames <= 0) throw std::runtime_error("Model produced no acoustic frames");
+        else if (engine->buffered) {
+            if (result.pcm.empty() || result.n_channels != 1) throw std::runtime_error("Invalid buffered Pocket output");
+            if (!callback.emit(result.pcm.data(), static_cast<int>(result.pcm.size()), result.sample_rate, result.n_channels) &&
+                    !env->ExceptionCheck()) {
+                raise(env, "java/util/concurrent/CancellationException", "Cancelled Pocket synthesis");
+            }
+        }
     } catch (const std::exception& e) { raise(env, "java/lang/IllegalStateException", e.what()); }
 }

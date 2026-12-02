@@ -25,6 +25,13 @@ import java.util.concurrent.atomic.AtomicLong
 internal object BackendBenchmark {
     const val DEFAULT_SENTENCE = "三百二十メートル先、次の信号を右折してください。"
     const val EXPRESSIVE_SENTENCE = "わあ、夕焼けがきれいですね！明日も一緒に散歩しましょう。"
+    val presets = listOf(
+        "Short left turn" to "左折してください。",
+        "Navigation with a distance" to DEFAULT_SENTENCE,
+        "Long navigation with place names" to "この先、青山通りを四百五十メートル進み、表参道交差点で左折して、次の信号を右折してください。",
+        "Conversation" to "今日は少し早く帰れそうです。帰りに駅の近くでパンを買っていきますね。",
+        "Expressive" to EXPRESSIVE_SENTENCE
+    )
 
     data class Target(val id: BackendId, val modelBytes: Long, val revision: String)
 
@@ -37,7 +44,11 @@ internal object BackendBenchmark {
         val peakPssKiB: Long,
         val output: File,
         val deviceBefore: DeviceReading? = null,
-        val deviceAfter: DeviceReading? = null
+        val deviceAfter: DeviceReading? = null,
+        val modelLoadMs: Long = 0,
+        val referenceConditioningMs: Long = 0,
+        val pcmCallbacks: Int = 0,
+        val maxPlaybackGapMs: Long = 0
     ) {
         val realTimeFactor: Double get() = synthesisMs / 1000.0 / durationSeconds
     }
@@ -93,19 +104,26 @@ internal object BackendBenchmark {
                 try {
                     lateinit var backend: InferenceBackend
                     lateinit var voice: VoiceCondition
+                    var modelLoadMs = 0L
+                    var referenceConditioningMs = 0L
                     val name = id.name.lowercase(Locale.ROOT)
                     publish(true, "${id.label} · Cold synthesis")
                     val cold = measure(
                         File(outputDir, "$name-cold.wav"), id.sampleRate, includePreparation = true, cancelled = cancelled,
                         deviceReading = deviceReading,
                         prepare = {
+                            val openedAt = SystemClock.elapsedRealtime()
                             backend = load(id)
                             check(backend.id == id) { "Loaded the wrong speech backend" }
+                            val conditioningAt = SystemClock.elapsedRealtime()
                             voice = backend.prepare(profile, store, cancelled)
+                            val preloadingAt = SystemClock.elapsedRealtime()
                             backend.preload(cancelled)
+                            modelLoadMs = conditioningAt - openedAt + (SystemClock.elapsedRealtime() - preloadingAt)
+                            referenceConditioningMs = preloadingAt - conditioningAt
                         },
                         synthesize = { backend.synthesize(text, voice, settings, cancelled, it) }
-                    )
+                    ).copy(modelLoadMs = modelLoadMs, referenceConditioningMs = referenceConditioningMs)
                     onPass(target, backend.provider, "cold", cold)
                     publish(true, "${id.label} · Warm synthesis")
                     val warm = measure(
@@ -159,8 +177,11 @@ internal object BackendBenchmark {
         val temp = File.createTempFile(output.nameWithoutExtension, ".partial", output.parentFile)
         try {
             val converter = RateConverter(100)
-            var first: Long? = null
+            var firstAt: Long? = null
             var sampleCount = 0L
+            var pcmCallbacks = 0
+            var maxPlaybackGapMs = 0L
+            val firstPcmMs: Long
             val prepareMs: Long
             val synthesisMs: Long
             RandomAccessFile(temp, "rw").use { wav ->
@@ -174,7 +195,12 @@ internal object BackendBenchmark {
                 synthesize { pcm ->
                     checkActive(cancelled)
                     if (pcm.isNotEmpty()) {
-                        if (first == null) first = SystemClock.elapsedRealtime() - timedFrom
+                        val arrived = SystemClock.elapsedRealtime()
+                        val playbackStart = firstAt ?: arrived.also { firstAt = it }
+                        // Model an immediate start and continuous consumption of available PCM.
+                        val expected = playbackStart + sampleCount * 1000 / sampleRate
+                        maxPlaybackGapMs = maxOf(maxPlaybackGapMs, arrived - expected)
+                        pcmCallbacks++
                         wav.write(converter.convert(pcm))
                         sampleCount += pcm.size
                     }
@@ -182,13 +208,14 @@ internal object BackendBenchmark {
                 synthesisMs = SystemClock.elapsedRealtime() - synthesisStart
                 checkActive(cancelled)
                 check(sampleCount > 0L) { "The backend returned no PCM" }
+                firstPcmMs = checkNotNull(firstAt) - timedFrom
                 writeHeader(wav, sampleRate, sampleCount)
             }
             checkActive(cancelled)
             Files.move(temp.toPath(), output.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             val totalMs = if (includePreparation) prepareMs + synthesisMs else synthesisMs
-            Pass(checkNotNull(first), totalMs, prepareMs, synthesisMs, sampleCount.toDouble() / sampleRate,
-                pss.readPeak(), output, before, deviceReading())
+            Pass(firstPcmMs, totalMs, prepareMs, synthesisMs, sampleCount.toDouble() / sampleRate,
+                pss.readPeak(), output, before, deviceReading(), pcmCallbacks = pcmCallbacks, maxPlaybackGapMs = maxPlaybackGapMs)
         } finally {
             temp.delete()
         }

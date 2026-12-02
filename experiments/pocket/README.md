@@ -1,15 +1,16 @@
 # Native Pocket and Qwen backends
 
-Pocket TTS Japanese Q8 and Qwen3-TTS 0.6B Base GGUF are experimental. Both use codec.cpp v0.1.0 through the same ARM64 JNI bridge and run on the CPU. The package's upstream library set includes a Vulkan library. The app's inference path selects CPU mode.
+Pocket TTS Japanese Q8, Pocket TTS Japanese BF16 and Qwen3-TTS 0.6B Base GGUF are experimental. They use codec.cpp v0.1.0 through the same ARM64 JNI bridge and run on the CPU. Q8 uses progressive output and BF16 uses buffered playback. The package's upstream library set includes a Vulkan library. The app's inference path selects CPU mode.
 
-See the [build guide](../../docs/BUILD.md) for the full runtime-only build. To fetch model files separately for Android directory import, use the following commands. Both downloads verify SHA-256 against the pinned packs.
+See the [build guide](../../docs/BUILD.md) for the full runtime-only build. To fetch model files separately for Android directory import, use a command below. Downloads verify size and SHA-256 against the pinned pack manifest.
 
 ```sh
 pwsh -File experiments/pocket/fetch.ps1 -ModelName pocket
+pwsh -File experiments/pocket/fetch.ps1 -ModelName pocket-bf16
 pwsh -File experiments/pocket/fetch.ps1 -ModelName qwen
 ```
 
-The pack directories are `.work/pocket-model` and `.work/qwen-model`. Pocket uses reference audio at its original amplitude and its model's Japanese text preprocessing and voice conditioning. Qwen uses reference audio and the exact transcript. Its reference-dependent speaker state is cached separately. The app requests 600 ms streaming chunks for Qwen. Fish sampling controls have no direct equivalent in either backend.
+The pack directories are `.work/pocket-model`, `.work/pocket-bf16-model` and `.work/qwen-model`. Both Pocket variants use reference audio at its original amplitude and the model's Japanese text preprocessing and voice conditioning. Qwen uses reference audio and the exact transcript. The app caches reference-dependent state separately for each pack and requests 600 ms streaming chunks for Qwen. Fish sampling controls have no direct equivalent in these backends.
 
 The separate native `pocket-probe` accepts a model file, codec file, input directory, output directory, CPU thread count, provider, and chunk size. The probe is generated under `.work/pocket-native`. Each row of the input `cases.tsv` contains a case name, a local 24 kHz mono WAV reference stem, and the UTF-8 target text. Include the matching transcript as a TXT file for Qwen. On Windows, the upstream desktop CLI can misread Japanese on legacy process code pages. The Android JNI bridge passes UTF-8 bytes directly.
 

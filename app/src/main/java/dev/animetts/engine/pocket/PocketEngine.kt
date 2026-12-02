@@ -8,10 +8,12 @@ import java.nio.file.StandardCopyOption
 import java.util.concurrent.CancellationException
 
 /** Native CPU session for the pinned Japanese Pocket and Qwen GGUF pairs, with UTF-8 inputs. */
-class PocketEngine(modelDir: File, threads: Int, private val qwen: Boolean = false) : Closeable {
+class PocketEngine(backbone: File, codec: File, threads: Int, private val qwen: Boolean, buffered: Boolean) : Closeable {
     private val lifetime = Any()
     val cpuThreads = nativeCpuThreads(threads.coerceAtLeast(1))
-    private var handle = nativeOpen(modelDir.absolutePath.encodeToByteArray(), cpuThreads, qwen)
+    private var handle = nativeOpenModel(
+        backbone.absolutePath.encodeToByteArray(), codec.absolutePath.encodeToByteArray(), cpuThreads, qwen, buffered
+    )
 
     // The call gate protects the single native inference slot. Cancellation uses a separate
     // lock so Android can stop a running request while the synthesis thread owns this gate.
@@ -70,7 +72,7 @@ class PocketEngine(modelDir: File, threads: Int, private val qwen: Boolean = fal
     }
 
     private external fun nativeCpuThreads(requested: Int): Int
-    private external fun nativeOpen(path: ByteArray, threads: Int, qwen: Boolean): Long
+    private external fun nativeOpenModel(backbone: ByteArray, codec: ByteArray, threads: Int, qwen: Boolean, buffered: Boolean): Long
     private external fun nativeArm(handle: Long)
     private external fun nativeCancel(handle: Long)
     private external fun nativeClose(handle: Long)

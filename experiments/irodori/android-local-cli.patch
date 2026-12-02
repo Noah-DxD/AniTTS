@@ -1,0 +1,30 @@
+diff --git a/tools/catalog/curl.cpp b/tools/catalog/curl.cpp
+--- a/tools/catalog/curl.cpp
++++ b/tools/catalog/curl.cpp
+@@ -62,3 +62,5 @@
+ Curl::Curl(const std::vector<std::string> & args, const std::string & missing) {
+-#ifdef _WIN32
++#if defined(__ANDROID__)
++    throw io_failure("The standalone Android benchmark requires local model files");
++#elif defined(_WIN32)
+     // A bare "curl.exe" would be looked for in the current folder before System32.
+diff --git a/tools/cli/update.cpp b/tools/cli/update.cpp
+--- a/tools/cli/update.cpp
++++ b/tools/cli/update.cpp
+@@ -131,3 +131,5 @@
+ int run_installer() {
+-#ifdef _WIN32
++#if defined(__ANDROID__)
++    throw io_failure("Self-update is disabled in the standalone Android benchmark");
++#elif defined(_WIN32)
+     // System32's PowerShell, so that nothing in the current folder runs in its place.
+diff --git a/tools/server/page.cpp b/tools/server/page.cpp
+--- a/tools/server/page.cpp
++++ b/tools/server/page.cpp
+@@ -297,3 +297,5 @@
+ void open_in_browser(const std::string & url) {
+-#ifdef _WIN32
++#if defined(__ANDROID__)
++    log("Open the address above in a browser");
++#elif defined(_WIN32)
+     const std::wstring wide(url.begin(), url.end());

@@ -24,8 +24,9 @@ Screenshots show a clean Android emulator with the app's example text.
 | Fish Audio S1-mini INT8 | Japanese, English, Dutch | ONNX Runtime CPU | 3.66 GB | Default. Offline Android TTS verified in Japanese on a Galaxy S25 Ultra. |
 | Pocket TTS Japanese Q8 | Japanese | codec.cpp CPU | 126 MB | Experimental. Progressive playback is available in the app and worked through an external Android TTS client. |
 | Qwen3-TTS 0.6B Base GGUF | Japanese | codec.cpp CPU | 1.06 GB | Experimental. In-app and external Android TTS synthesis completed on the test device. |
+| Pocket TTS Japanese BF16 | Japanese | codec.cpp CPU | 236 MB | Experimental in v0.5.0-rc1. Independently installed, with buffered playback. |
 
-The app uses CPU inference for all three engines. The language column describes the app's exposed locales. [Separate model terms and upstream credits](THIRD_PARTY_NOTICES.md)
+All listed engines use CPU inference. The language column describes the app's exposed locales. [Separate model terms and upstream credits](THIRD_PARTY_NOTICES.md)
 
 ## Install the app and a model
 
@@ -33,7 +34,7 @@ The app uses CPU inference for all three engines. The language column describes 
 2. In **Anime Voice → Models**, tap the model name, pick a pack and choose **Download or resume**. Allow room for installation staging and the completed pack. When installation completes, select the engine under **Settings → AI engine**.
 3. For an offline install, place the exact files for one pack in a single folder or a flat ZIP. Keep ONNX sidecars beside their graphs. Copy the folder or ZIP to the phone and use **Import local directory** or **Import local ZIP** for that pack. The app checks pinned filenames, sizes and SHA-256 digests. [Fish INT8 files](https://huggingface.co/crobs808/voicex-s1mini-onnx/tree/d4190d8a5741586f4e4253ff358e8d5e90c33bb5/int8) · [Pocket Q8 files](https://huggingface.co/BricksDisplay/Pocket-TTS-ja-GGUF/tree/91b310ef9615d6ae585b38ef67a9e9e9a0f0a42d) · [Qwen GGUF files](https://huggingface.co/BricksDisplay/Qwen3-TTS-12Hz-0.6B-GGUF/tree/9e8a80cfb3b3ecf273e3f4f6ae6f634c88d5787b)
 
-The three [model manifests](app/src/main/assets) enumerate the exact files. `pwsh -File tools/fetch-int8.ps1` fetches and verifies the Fish pack into the ignored `.work/model` directory. The [native build guide](experiments/pocket/README.md) includes equivalent commands for Pocket and Qwen.
+The [model manifests](app/src/main/assets) enumerate the exact files. `pwsh -File tools/fetch-int8.ps1` fetches and verifies the Fish pack into the ignored `.work/model` directory. The [native build guide](experiments/pocket/README.md) includes equivalent commands for both Pocket packs and Qwen.
 
 Android updates require the same signing certificate. Users moving from a development APK signed by a different key should export personal profiles first and keep that APK. Uninstalling clears the app's installed models and local data.
 
@@ -53,7 +54,7 @@ Open **Home → Android TTS settings** and select **Anime Voice** as the preferr
 
 Open **Test → Benchmark installed engines**, choose a prompt and run the comparison. Each installed engine uses the same active reference and prompt. Open **Review and rate this comparison** for the completed run or **Saved comparisons** to reopen an earlier one.
 
-Play the original reference and the generated clips, then optionally rate speaker resemblance, naturalness, Japanese pronunciation and expression. Each saved result keeps first PCM, total inference time, speed relative to playback, peak process memory, and available battery and thermal readings. Export a single WAV or a ZIP with the original reference, generated WAVs, measurements and ratings through the Android file picker. The ZIP includes private voice material and the prompt. Share it only with permission.
+Play the original reference and the generated clips, then optionally rate speaker resemblance, naturalness, Japanese pronunciation and expression. Each saved result keeps first PCM, total inference time, speed relative to playback, peak process memory, and available battery and thermal readings. v0.5 comparisons also record model load, conditioning, PCM block count and the estimated gap for playback started immediately. Export a single WAV or a ZIP with the original reference, generated WAVs, measurements and ratings through the Android file picker. The ZIP includes private voice material and the prompt. Share it only with permission.
 
 ## Galaxy S25 Ultra results
 
@@ -67,9 +68,11 @@ These are the v0.4 development verification results on the Galaxy CPU. The engin
 
 The six comparison WAVs matched their v0.3 counterparts byte for byte. New voice enrollment adds work, and audible startup also depends on the Android client and device buffering. [v0.4 voice quality and Galaxy verification](docs/V0.4-VOICE-QUALITY.md) · [v0.3 Pocket streaming measurements](docs/V0.3-INFERENCE-BENCHMARK.md) · [Earlier comparisons and test procedure](docs/BENCHMARKS.md)
 
+On the v0.5.0-rc1 Galaxy app comparison, warm navigation first PCM was 333 ms for Pocket Q8 and 7.627 s for buffered BF16. BF16 scored higher on speaker cosine in all four app reference conditions. Q8 remains the low-latency option. [v0.5 measurements and listening method](docs/V0.5-HIGH-QUALITY-ENGINES.md)
+
 ## Experimental research
 
-Pocket BF16 and the original 24-layer model were evaluated on desktop. The Fish split DAC was measured as an isolated component on the Galaxy. Kitten Ternary and the other candidate engines remain research. These experiments are separate from the installable model packs and the Android TTS inference path. [Voice quality report](docs/V0.4-VOICE-QUALITY.md) · [Fish decoder experiment](docs/FISH-STATEFUL-OPTIMIZATION.md) · [Alternative engines](docs/VOICE-ENGINE-CANDIDATES.md)
+The original 24-layer Pocket model was evaluated on desktop. Fish DAC experiments cover a split decoder on Galaxy and persistent attention state on desktop. Irodori, Fun-CosyVoice3, VoxCPM2 and Kitten Ternary are research candidates. [v0.5 candidate comparisons](docs/V0.5-HIGH-QUALITY-ENGINES.md) · [v0.4 desktop voice quality](docs/V0.4-VOICE-QUALITY.md) · [Fish decoder experiments](docs/FISH-STATEFUL-OPTIMIZATION.md) · [Alternative engines](docs/VOICE-ENGINE-CANDIDATES.md)
 
 ## Build from source
 
@@ -87,7 +90,7 @@ Android clients bind to `AnimeTtsService`. The shared runtime serializes request
 
 ## Known limitations
 
-- First generation can take several seconds to start. Fish and Qwen exceeded real-time synthesis on the matched Galaxy tests. Confirm pronunciation and timing on your own device before relying on output for navigation or other time-sensitive prompts.
+- First generation can take several seconds to start. Fish, Pocket BF16 and Qwen exceeded real-time synthesis on the matched Galaxy tests. Confirm pronunciation and timing on your own device before relying on output for navigation or other time-sensitive prompts.
 - Pronunciation, intelligibility, and speaker resemblance vary with the voice, text and backend. The current tests cover a small Japanese prompt set. English and Dutch are exposed by Fish and lack equivalent benchmark coverage here.
 - The release targets ARM64. The x86-64 emulator build is for development and provides the Fish backend only.
 - GPU and NPU inference are unverified. Broader device coverage and formal human listening tests are still open.
