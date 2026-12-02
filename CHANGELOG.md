@@ -2,7 +2,7 @@
 
 This history records public releases and earlier development milestones.
 
-## 0.5.0-rc1
+## [0.5.0] - 2026-12-02
 
 ### Added
 
@@ -15,9 +15,13 @@ This history records public releases and earlier development milestones.
 
 - BF16 uses buffered playback on Android. The Galaxy's progressive BF16 trial produced audible-gap risks while CPU generation fell behind playback. Pocket Q8 keeps progressive playback.
 
+### Verified
+
+- Compared Q8 and BF16 on a Galaxy S25 Ultra with full and short Japanese references. Q8 delivered warm first PCM in 333 ms in the matched benchmark. Buffered BF16 took 7.627 s and scored higher on speaker cosine in all four app comparison conditions.
+- Verified independent BF16 installation and removal, offline Android TTS, cancellation and saved comparisons. The six Fish, Q8 and Qwen regression WAVs matched their v0.4 counterparts byte for byte.
+
 ### Research
 
-- Added Galaxy voice and latency comparisons for Pocket Q8 and BF16, including full and short reference recordings.
 - Evaluated Irodori v4.1 Small MeanFlow, Fun-CosyVoice3 and VoxCPM2 as separate experiments.
 - Measured persistent Fish DAC attention state and bounded vocoder history in a desktop component probe. The app retains the existing Fish CPU decoder.
 
@@ -69,5 +73,6 @@ This history records public releases and earlier development milestones.
 - Established the Fish S1-mini INT8 CPU baseline with a standalone ARM64 build, local voice conditioning and Android system TTS.
 - Set up the model and profile storage layout used by later builds. [Fish inference](docs/INFERENCE.md)
 
+[0.5.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.4.0
 [0.2.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.2.0

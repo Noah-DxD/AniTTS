@@ -24,15 +24,15 @@ Screenshots show a clean Android emulator with the app's example text.
 | Fish Audio S1-mini INT8 | Japanese, English, Dutch | ONNX Runtime CPU | 3.66 GB | Default. Offline Android TTS verified in Japanese on a Galaxy S25 Ultra. |
 | Pocket TTS Japanese Q8 | Japanese | codec.cpp CPU | 126 MB | Experimental. Progressive playback is available in the app and worked through an external Android TTS client. |
 | Qwen3-TTS 0.6B Base GGUF | Japanese | codec.cpp CPU | 1.06 GB | Experimental. In-app and external Android TTS synthesis completed on the test device. |
-| Pocket TTS Japanese BF16 | Japanese | codec.cpp CPU | 236 MB | Experimental in v0.5.0-rc1. Independently installed, with buffered playback. |
+| Pocket TTS Japanese BF16 | Japanese | codec.cpp CPU | 236 MB | Experimental selectable engine since v0.5.0. Independently installed, with buffered playback. |
 
 All listed engines use CPU inference. The language column describes the app's exposed locales. [Separate model terms and upstream credits](THIRD_PARTY_NOTICES.md)
 
 ## Install the app and a model
 
-1. On an **ARM64 device running Android 10 or later**, download `AniTTS-v0.4.0-arm64-v8a.apk` and `SHA256SUMS.txt`. On Windows use `Get-FileHash .\AniTTS-v0.4.0-arm64-v8a.apk -Algorithm SHA256` to compare the hash. On Linux run `sha256sum -c SHA256SUMS.txt` beside both downloaded files. Open the APK on the device or use `adb install -r AniTTS-v0.4.0-arm64-v8a.apk`. [v0.4.0 download](https://github.com/Noah-DxD/AniTTS/releases/tag/v0.4.0)
+1. On an **ARM64 device running Android 10 or later**, download `AniTTS-v0.5.0-arm64-v8a.apk` and `SHA256SUMS.txt`. On Windows use `Get-FileHash .\AniTTS-v0.5.0-arm64-v8a.apk -Algorithm SHA256` to compare the hash. On Linux run `sha256sum -c SHA256SUMS.txt` beside both downloaded files. Open the APK on the device or use `adb install -r AniTTS-v0.5.0-arm64-v8a.apk`. [v0.5.0 download](https://github.com/Noah-DxD/AniTTS/releases/tag/v0.5.0)
 2. In **Anime Voice → Models**, tap the model name, pick a pack and choose **Download or resume**. Allow room for installation staging and the completed pack. When installation completes, select the engine under **Settings → AI engine**.
-3. For an offline install, place the exact files for one pack in a single folder or a flat ZIP. Keep ONNX sidecars beside their graphs. Copy the folder or ZIP to the phone and use **Import local directory** or **Import local ZIP** for that pack. The app checks pinned filenames, sizes and SHA-256 digests. [Fish INT8 files](https://huggingface.co/crobs808/voicex-s1mini-onnx/tree/d4190d8a5741586f4e4253ff358e8d5e90c33bb5/int8) · [Pocket Q8 files](https://huggingface.co/BricksDisplay/Pocket-TTS-ja-GGUF/tree/91b310ef9615d6ae585b38ef67a9e9e9a0f0a42d) · [Qwen GGUF files](https://huggingface.co/BricksDisplay/Qwen3-TTS-12Hz-0.6B-GGUF/tree/9e8a80cfb3b3ecf273e3f4f6ae6f634c88d5787b)
+3. For an offline install, place the exact files for one pack in a single folder or a flat ZIP. Keep ONNX sidecars beside their graphs. Copy the folder or ZIP to the phone and use **Import local directory** or **Import local ZIP** for that pack. The app checks pinned filenames, sizes and SHA-256 digests. [Fish INT8 files](https://huggingface.co/crobs808/voicex-s1mini-onnx/tree/d4190d8a5741586f4e4253ff358e8d5e90c33bb5/int8) · [Pocket Q8 and BF16 files](https://huggingface.co/BricksDisplay/Pocket-TTS-ja-GGUF/tree/91b310ef9615d6ae585b38ef67a9e9e9a0f0a42d) · [Qwen GGUF files](https://huggingface.co/BricksDisplay/Qwen3-TTS-12Hz-0.6B-GGUF/tree/9e8a80cfb3b3ecf273e3f4f6ae6f634c88d5787b)
 
 The [model manifests](app/src/main/assets) enumerate the exact files. `pwsh -File tools/fetch-int8.ps1` fetches and verifies the Fish pack into the ignored `.work/model` directory. The [native build guide](experiments/pocket/README.md) includes equivalent commands for both Pocket packs and Qwen.
 
@@ -58,17 +58,16 @@ Play the original reference and the generated clips, then optionally rate speake
 
 ## Galaxy S25 Ultra results
 
-These are the v0.4 development verification results on the Galaxy CPU. The engines used the same Japanese navigation prompt, full reference and seed. Cold opens an unloaded engine and reads saved conditioning. Warm reuses the loaded engine and prepared voice. Both passes bypass cached utterances and fallback. First PCM measures delivery to the synthesis callback. RTF is synthesis time divided by audio duration.
+The v0.5 verification ran on the Galaxy CPU with the same Japanese navigation prompt, full reference and seed for each engine. Cold opens an unloaded engine and prepares the reference, which can include first-time conditioning. Warm reuses the loaded engine and prepared voice. Both passes bypass cached utterances and fallback. First PCM measures delivery to the synthesis callback. RTF is synthesis time divided by audio duration.
 
 | Engine | Cold / warm first PCM | Cold / warm total | Warm RTF | Peak process PSS |
 | --- | ---: | ---: | ---: | ---: |
-| Fish S1-mini INT8 | 10.082 / 3.683 s | 49.125 / 42.548 s | 9.96 | 3.10 GiB |
-| Pocket Japanese Q8 | 0.603 / 0.269 s | 3.894 / 3.650 s | 0.72 | 0.60 GiB |
-| Qwen3-TTS 0.6B GGUF | 7.097 / 2.525 s | 35.013 / 30.586 s | 6.83 | 2.59 GiB |
+| Fish S1-mini INT8 | 9.779 / 3.323 s | 44.017 / 39.284 s | 9.19 | 3.05 GiB |
+| Pocket Japanese Q8 | 0.549 / 0.333 s | 3.324 / 2.986 s | 0.59 | 0.61 GiB |
+| Pocket Japanese BF16 | 15.305 / 7.627 s | 15.306 / 7.628 s | 1.54 | 1.21 GiB |
+| Qwen3-TTS 0.6B GGUF | 4.944 / 2.391 s | 30.338 / 29.246 s | 6.53 | 2.61 GiB |
 
-The six comparison WAVs matched their v0.3 counterparts byte for byte. New voice enrollment adds work, and audible startup also depends on the Android client and device buffering. [v0.4 voice quality and Galaxy verification](docs/V0.4-VOICE-QUALITY.md) · [v0.3 Pocket streaming measurements](docs/V0.3-INFERENCE-BENCHMARK.md) · [Earlier comparisons and test procedure](docs/BENCHMARKS.md)
-
-On the v0.5.0-rc1 Galaxy app comparison, warm navigation first PCM was 333 ms for Pocket Q8 and 7.627 s for buffered BF16. BF16 scored higher on speaker cosine in all four app reference conditions. Q8 remains the low-latency option. [v0.5 measurements and listening method](docs/V0.5-HIGH-QUALITY-ENGINES.md)
+The six Fish, Q8 and Qwen WAVs matched their v0.4 counterparts byte for byte. BF16 scored higher than Q8 on speaker cosine in the four app reference conditions. Voice quality still depends on the recording and prompt, and audible startup depends on the Android client and its buffering. [v0.5 measurements and listening method](docs/V0.5-HIGH-QUALITY-ENGINES.md) · [v0.4 voice quality](docs/V0.4-VOICE-QUALITY.md) · [v0.3 Pocket streaming](docs/V0.3-INFERENCE-BENCHMARK.md)
 
 ## Experimental research
 
