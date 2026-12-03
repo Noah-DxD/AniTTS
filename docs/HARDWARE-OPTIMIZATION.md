@@ -1,5 +1,7 @@
 # Hardware inference investigation
 
+The v0.6 standalone tests evaluated Irodori on Adreno Vulkan and two fixed ONNX decoder components on Hexagon HTP and QNN GPU. Strict HTP sessions executed both tested components on the NPU. The Fish convolution stage improved, and the community Irodori decoder took longer than on CPU. [Irodori Galaxy results](IRODORI-V06.md) · [QNN placement and timing](../experiments/qnn/README.md)
+
 ## Galaxy S25 Ultra Vulkan failure
 
 The v0.2 standalone Android ARM64 probe used the public codec.cpp v0.1.0 Vulkan library pack and the Q8 Pocket model. The Adreno 830 reported FP16 support, a subgroup size of 64, 32 KiB shared memory, and no integer dot product or cooperative matrix support. The probe reported 7/7 FlowLM layers offloaded and allocated 96 MiB of Vulkan KV cache. With saved reference conditioning, the first request emitted PCM in 8.207 s and finished in 8.208 s. The second request terminated with SIGABRT after Vulkan returned `VK_ERROR_UNKNOWN` while creating `mul_mat_vec_q8_0_f32_f32`. The GPU run did not complete, and the first request was slower than the separately measured CPU run. [Release runtime](../experiments/pocket/README.md)

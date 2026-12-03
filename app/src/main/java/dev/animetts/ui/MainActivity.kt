@@ -31,6 +31,7 @@ import dev.animetts.engine.BackendId
 import dev.animetts.storage.VoiceProfile
 import dev.animetts.tts.BackendBenchmark
 import dev.animetts.tts.ComparisonStore
+import dev.animetts.tts.Job
 import dev.animetts.tts.OfflineFallback
 import dev.animetts.tts.Runtime
 import dev.animetts.tts.languages
@@ -40,6 +41,7 @@ import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.CancellationException
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
@@ -56,6 +58,11 @@ class MainActivity : Activity() {
     private var displayedRun: BackendBenchmark.State? = null
     private var testSpeed = 100
     private var testLanguage = 0
+    private var navigationPhrases = "次の交差点を左折してください。\n次の信号を右折してください。\n目的地に到着しました。"
+    private var navigationSpeed = 100
+    private var navigationJob: Job? = null
+    private var navigationStatus = ""
+    private var navigationProgress: TextView? = null
     private var modelPage: BackendId? = null
     private var pendingImport: BackendId? = null
     private var samplePlayer: MediaPlayer? = null
@@ -121,6 +128,8 @@ class MainActivity : Activity() {
             benchmarkText = state.getString("benchmarkText") ?: benchmarkText
             testSpeed = state.getInt("speed", 100)
             testLanguage = state.getInt("language")
+            navigationPhrases = state.getString("navigationPhrases") ?: navigationPhrases
+            navigationSpeed = state.getInt("navigationSpeed", 100)
             modelPage = BackendId.values().firstOrNull { it.name == state.getString("modelPage") }
             pendingImport = BackendId.values().firstOrNull { it.name == state.getString("pendingImport") }
             temperature = state.getInt("temperature", 80); topP = state.getInt("topP", 80)
@@ -143,6 +152,7 @@ class MainActivity : Activity() {
         out.putString("benchmarkText", benchmarkText)
         out.putString("comparisonId", comparisonId); out.putString("sampleToExport", sampleToExport)
         out.putInt("language", testLanguage); out.putInt("temperature", temperature); out.putInt("topP", topP)
+        out.putString("navigationPhrases", navigationPhrases); out.putInt("navigationSpeed", navigationSpeed)
         out.putString("modelPage", modelPage?.name); out.putString("pendingImport", pendingImport?.name)
         out.putBoolean("editing", editing); out.putString("id", draftId); out.putString("name", draftName)
         out.putString("transcript", draftTranscript); out.putString("audio", draftAudio?.toString())
@@ -155,6 +165,7 @@ class MainActivity : Activity() {
     }
     override fun onDestroy() {
         handler.removeCallbacks(updateTransfer); handler.removeCallbacks(updateBenchmark)
+        navigationJob?.let(rt::cancel)
         stopSample(); preview.close(); io.shutdown(); super.onDestroy()
     }
     @Deprecated("Activity back navigation")
@@ -163,6 +174,7 @@ class MainActivity : Activity() {
             "Comparison" -> navigate("Saved comparisons")
             "Saved comparisons" -> navigate("Benchmark")
             "Benchmark" -> navigate("Test")
+            "Navigation phrases" -> navigate("Settings")
             else -> super.onBackPressed()
         }
     }
@@ -284,7 +296,7 @@ class MainActivity : Activity() {
     private fun render() {
         handler.removeCallbacks(updateTransfer)
         handler.removeCallbacks(updateBenchmark)
-        statusView = null; transferView = null; benchmarkStatus = null; engineChoice = null
+        statusView = null; transferView = null; benchmarkStatus = null; engineChoice = null; navigationProgress = null
         val root = column().apply { setBackgroundColor(bg); isFocusableInTouchMode = true }
         root.setOnApplyWindowInsetsListener { view, insets ->
             @Suppress("DEPRECATION")
@@ -302,6 +314,7 @@ class MainActivity : Activity() {
         when (screen) {
             "Home" -> home(); "Voices" -> voices(); "Test" -> test(); "Models" -> models()
             "Benchmark" -> benchmark(); "Saved comparisons" -> comparisonHistory()
+            "Navigation phrases" -> navigationPhrasesPage()
             "Comparison" -> comparison(); else -> settings()
         }
         val nav = row()
@@ -603,6 +616,7 @@ class MainActivity : Activity() {
             BackendId.FISH -> "INT8 slow transformer · FP32 fast transformer and DAC"
             BackendId.POCKET -> "Experimental · Japanese 6-layer Q8 · GGUF"
             BackendId.POCKET_BF16 -> "Experimental · Japanese six-layer BF16 · Buffered playback"
+            BackendId.POCKET_MIXED -> "Experimental · Japanese Q8 backbone · BF16 codec · Buffered playback"
             BackendId.QWEN -> "Japanese · Q4 GGUF backbone and Q8/Q4 codec · CPU"
         })
         val ready = model.ready
@@ -628,7 +642,8 @@ class MainActivity : Activity() {
         }
         label(item, when (id) {
             BackendId.FISH -> "Fish Audio S1-mini and the crobs808 ONNX conversion are licensed under CC BY-NC-SA 4.0."
-            BackendId.POCKET, BackendId.POCKET_BF16 -> "Japanese model by takuma104, adapted from Kyutai Pocket TTS. Model license · CC BY 4.0."
+            BackendId.POCKET, BackendId.POCKET_BF16, BackendId.POCKET_MIXED ->
+                "Japanese model by takuma104, adapted from Kyutai Pocket TTS. Model license · CC BY 4.0."
             BackendId.QWEN -> "Qwen3-TTS 0.6B Base by the Qwen team, converted to GGUF by BricksDisplay. Model license · Apache 2.0."
         })
         button(item, "Third-party licenses") {
@@ -684,6 +699,7 @@ class MainActivity : Activity() {
             rt.trimCache()
         }
         button(cache, "Clear generated speech cache", !busy) { background("Clearing cache…", { rt.clearCache() }) }
+        button(cache, "Prepare navigation phrases") { navigate("Navigation phrases") }
         val fallback = block()
         label(fallback, "Offline fallback", 20, ink, true)
         button(fallback, options.fallback.ifEmpty { "Disabled" }) {
@@ -712,6 +728,44 @@ class MainActivity : Activity() {
         button(diag, "Refresh measurements") { render() }
         toggle(diag, "Log timing locally", options.logging) { options.data.edit().putBoolean("logging", it).apply() }
         button(diag, "Delete timing log") { rt.clearLogs(); Toast.makeText(this, "Timing log cleared", Toast.LENGTH_SHORT).show() }
+    }
+    private fun navigationPhrasesPage() {
+        val box = block()
+        val voice = rt.profiles.active()
+        label(box, rt.backend.label, 18, ink, true)
+        label(box, voice?.name ?: "Activate a voice profile first")
+        label(box, "Enter one Japanese phrase per line. Android requests reuse prepared audio when the text, voice, engine and speech settings match exactly.")
+        field(box, "Japanese phrases", navigationPhrases, 4) { navigationPhrases = it }
+        slider(box, "Speech speed", navigationSpeed, 50, 200, "%") { navigationSpeed = it }
+        navigationProgress = label(box, navigationStatus, color = accent)
+        button(box, "Prepare audio", !busy && voice != null && rt.models.ready) {
+            val text = navigationPhrases
+            val speed = navigationSpeed
+            val job = Job()
+            navigationJob = job
+            navigationStatus = ""
+            var ready = 0
+            background("Preparing navigation audio…", {
+                try {
+                    ready = rt.prepareNavigation(job, text, speed) { done, total ->
+                        runOnUiThread { navigationProgress?.text = "$done of $total phrases checked" }
+                    }
+                } catch (_: CancellationException) {
+                    ready = -1
+                } finally {
+                    runOnUiThread { if (navigationJob === job) navigationJob = null }
+                }
+            }, {
+                navigationStatus = if (ready < 0) "Preparation stopped" else "$ready phrases ready for exact matches"
+            })
+        }
+        if (navigationJob != null) button(box, "Stop preparation") { navigationJob?.let(rt::cancel) }
+        button(box, "Clear prepared audio", !busy) {
+            confirm("Delete all prepared navigation audio?") {
+                background("Clearing prepared audio…", { rt.clearPreparedNavigation() }, { navigationStatus = "" })
+            }
+        }
+        label(box, "Prepared audio is stored on this device. The 64 MiB limit evicts the least recently used phrases.")
     }
     private fun open(code: Int, mime: String) {
         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime), code)

@@ -17,8 +17,10 @@ internal class AudioCache(private val root: File) {
         return File(File(root, profile), "$key.pcm")
     }
 
+    fun contains(file: File): Boolean = file.isFile && file.length() > 0 && file.length() % 2 == 0L
+
     fun replay(file: File, emit: (ByteArray) -> Unit): Boolean {
-        if (!file.isFile || file.length() <= 0 || file.length() % 2 != 0L) return false
+        if (!contains(file)) return false
         file.inputStream().buffered().use { input ->
             val chunk = ByteArray(8192)
             while (true) {
@@ -65,7 +67,10 @@ internal class AudioCache(private val root: File) {
     }
 
     fun trim(limit: Long) {
-        val files = root.walkTopDown().filter { it.isFile && it.extension == "pcm" }.sortedBy { it.lastModified() }.toList()
+        val files = root.walkTopDown().filter(File::isFile).filter { file ->
+            if (file.name.endsWith(".pcm.part")) file.delete()
+            file.extension == "pcm"
+        }.sortedBy(File::lastModified).toList()
         var bytes = files.sumOf { it.length() }
         for (file in files) {
             if (bytes <= limit) break

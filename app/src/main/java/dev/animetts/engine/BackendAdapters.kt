@@ -10,6 +10,7 @@ internal fun createBackend(id: BackendId, model: ModelManager, threads: Int): In
     BackendId.FISH -> FishBackend(model.modelDir, threads)
     BackendId.POCKET -> GgufBackend(id, model, threads, "pocket-tts-ja-q8_0.gguf", "codec-q8_0-lm-q8_0.gguf")
     BackendId.POCKET_BF16 -> GgufBackend(id, model, threads, "pocket-tts-ja-bf16.gguf", "codec-bf16.gguf")
+    BackendId.POCKET_MIXED -> GgufBackend(id, model, threads, "pocket-tts-ja-q8_0.gguf", "codec-bf16.gguf")
     BackendId.QWEN -> GgufBackend(id, model, threads, "qwen3-tts-0.6b-q4_0.gguf", "codec-q8_0-lm-q4_k_m.gguf")
 }
 
@@ -39,7 +40,7 @@ private class GgufBackend(
 ) : InferenceBackend {
     private val engine = PocketEngine(
         File(model.modelDir, backbone), File(model.modelDir, codec), threads,
-        qwen = id == BackendId.QWEN, buffered = id == BackendId.POCKET_BF16
+        qwen = id == BackendId.QWEN, buffered = id == BackendId.POCKET_BF16 || id == BackendId.POCKET_MIXED
     )
     override val provider = "codec.cpp CPU · ${engine.cpuThreads} threads"
 

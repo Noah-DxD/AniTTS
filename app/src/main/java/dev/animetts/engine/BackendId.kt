@@ -13,6 +13,8 @@ enum class BackendId(
         "model-pocket.json", "models-pocket", "pocket"),
     POCKET_BF16("Pocket TTS Japanese BF16 (experimental)", 24000, "pocket-ja-bf16-91b310e-raw24k-v2",
         "model-pocket-bf16.json", "models-pocket-bf16", "pocket-bf16"),
+    POCKET_MIXED("Pocket Japanese Q8 + BF16 codec (experimental)", 24000, "pocket-ja-q8-bf16-91b310e-raw24k-v2",
+        "model-pocket-mixed.json", "models-pocket-mixed", "pocket-mixed"),
     QWEN("Qwen3-TTS 0.6B (experimental)", 24000, "qwen3-tts-9e8a80c-raw24k-v1",
         "model-qwen.json", "models-qwen", "qwen")
 }

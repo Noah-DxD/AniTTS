@@ -96,6 +96,42 @@ To replay generated speech, capture the final `indices` array passed to `dac_dec
 python tools/fish_dac_stateful.py .work/model .work/fish-dac-real --threads 4 --codes .work/private/generated.npy
 ```
 
+## Stateful vocoder on desktop
+
+The v0.6 probe removes the ten-frame latent replay. Each of the 16 causal convolutions carries its own last `(kernel − 1) × dilation` inputs. These histories start at zero and the graph slices new histories from the joined input. The four overlapping transposed convolutions carry the last `kernel − stride` output contributions before bias. The next call adds that overlap to its leading contribution and applies bias once to the valid output. Two quantizer transposed convolutions have kernel equal to stride and need no state. Each call emits exactly 2,048 samples per new acoustic frame. Reset all 20 tensors at a new segment and discard the final right tail. The FP32 states occupy 566,016 bytes, about 553 KiB, before temporary allocations and transfer overhead. The probe preserves the original graph tensors, initializer offsets, channel normalization and residual paths. [Vocoder probe](../tools/fish_dac_vocoder.py)
+
+The comparison feeds the same precomputed Fish conditioned latents to the ten-frame bounded vocoder and the per-layer stateful one. This isolates the vocoder from the attention head and speech generation. The private 96-frame Japanese fixture uses the same reference and seed as the stateful attention experiment. At checkpoints 8, 28, 68 and 96, the bounded path computes 126 frame-equivalents and the stateful path computes 96.
+
+| Four-thread Windows CPU, ORT 1.27.0 | Bounded vocoder | Per-layer stateful vocoder |
+| --- | ---: | ---: |
+| Median first block | 650 ms | 794 ms |
+| Median total across all four blocks | 9,218 ms | 8,548 ms |
+
+These are medians from three passes in one process with alternating arm order. They time the runtime calls and exclude graph loading, attention, and audio delivery. The stateful graph reduced total vocoder time by 7% and added 144 ms to the first block in this run. Of 196,608 samples, 404 changed by one PCM16 count versus the original decoder. Maximum float error versus the bounded path was `1.18e-6`. A separate 8+1 frame replay verified the smallest possible final block. It took 345 ms with replayed context and 50 ms with layer state in one pass, and the complete 18,432-sample PCM matched within one count. A profile of a 28-frame call measured 690 ms in ordinary convolution, 320 ms in transposed convolution, and 319 ms in sine activations. The probe stays outside the production inference path pending a first-audio improvement and device verification.
+
+```powershell
+python tools/fish_dac_vocoder.py .work/model .work/fish-vocoder-real --threads 4 --passes 3 --codes .work/private/generated.npy
+```
+
+Add `--fixed-frames 8` with a fresh output directory to export a first-block graph for provider experiments. It replaces the frame-count input to the shape calculations with a constant and fixes the latent, PCM and state lengths. The fixed output matched the dynamic graph within one PCM16 count for the recorded first block. The suffix contains no causal attention `Trilu`. The current QNN operator list includes 1D convolutions, transposed convolutions and the sine activation. The two quantizer GELU decompositions include `Erf`, which is absent from that list. Check whether ONNX Runtime fuses each GELU and verify actual provider assignment. QNN requires static shapes, and HTP floating-point execution can use FP16 math. Re-check PCM and listening quality on device. [QNN requirements and supported operators](https://github.com/onnxruntime/onnxruntime-qnn/blob/main/docs/execution_providers/QNN-ExecutionProvider.md#model-requirements)
+
+A separate fixed test extracted the 4× transposed convolution at stage three. Its FP32 input shape is `[1, 384, 2048]`, its output is `[1, 192, 8196]`, and its relocated weights use 2.36 MB. A desktop replay of private intermediate activations matched every float from the fixed full graph. The isolated test makes it possible to measure QNN placement and CPU parity while transferring only one layer's weights.
+
+### Combined streaming decoder
+
+A four-thread desktop run connected the persistent attention head directly to the per-layer stateful vocoder. The decoder received the same 96 real acoustic frames in four chunks and emitted only the new PCM in each call. The reference ran the original decoder at each growing prefix and took the same suffixes as the app. All 196,608 new samples matched the growing-prefix path within one PCM16 count.
+
+| Runtime calls | Original growing-prefix decoder | Persistent attention and vocoder |
+| --- | ---: | ---: |
+| First 8 frames | 391.46 ms | 435.63 ms |
+| All four chunks | 8,894.13 ms | 4,981.18 ms |
+
+This single run excluded model opening, autoregressive generation and playback. It reduced total decoder compute by 44% on this desktop setup. The first block remained slower. This prototype stays separate from Android synthesis. Both waveform replays were saved privately.
+
+```powershell
+python tools/fish_dac_vocoder.py .work/model .work/fish-combined --threads 4 --codes .work/private/generated.npy --streaming-decoder
+```
+
 ## Fixed shapes, quantization and Adreno
 
 The desktop 32-frame bucket fixed the input and output lengths. Right-padding an 8- or 28-frame input with either zero or high legal codes preserved the valid prefix to within one PCM16 unit, with peak float error `1.04e-6`. The padded 8-frame call took 1.79–2.02 s, versus 0.56 s for the dynamic graph. This is a compatibility test for a future execution provider. Keep the CPU's dynamic shape for short requests. A fixed provider test should try the convolution suffix first, with separate buckets for typical emission sizes and confirmed on-device node placement. The full fixed graph still requires shape folding for its causal mask and review of unsupported operators. [ORT shape tool](https://onnxruntime.ai/docs/tutorials/mobile/helpers/make-dynamic-shape-fixed.html) · [QNN partitioning and requirements](https://github.com/onnxruntime/onnxruntime-qnn/blob/main/docs/execution_providers/QNN-ExecutionProvider.md#model-requirements)

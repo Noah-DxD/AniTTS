@@ -1,0 +1,29 @@
+--- a/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -1,4 +1,8 @@
+ #include "ggml-vulkan-common.h"
++
++#include <chrono>
++#include <cstdio>
++#include <cstdlib>
+
+ static vk_device_architecture get_device_architecture(const vk::PhysicalDevice& device) {
+     vk::PhysicalDeviceProperties props = device.getProperties();
+@@ -768,11 +772,17 @@
+     }
+ #endif
+
++    const bool log_creation = std::getenv("SPEECH_VK_PIPELINE_TIMING") != nullptr;
++    const auto creation_start = log_creation ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+     try {
+         pipeline->pipeline = device->device.createComputePipeline(VK_NULL_HANDLE, compute_pipeline_create_info).value;
+     } catch (const vk::SystemError& e) {
+         std::cerr << "ggml_vulkan: compute pipeline creation failed for " << pipeline->name << ": " << e.what() << std::endl;
+         throw;
++    }
++    if (log_creation) {
++        const auto elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - creation_start).count();
++        std::fprintf(stderr, "vulkan pipeline: %s seconds=%.6f\n", pipeline->name.c_str(), elapsed);
+     }
+
+     if (vk_instance.debug_utils_support) {

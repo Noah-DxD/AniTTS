@@ -1,0 +1,21 @@
+--- a/src/families/irodori-tts/synthesizer.cpp
++++ b/src/families/irodori-tts/synthesizer.cpp
+@@ -3,6 +3,8 @@
+ #include <algorithm>
+ #include <chrono>
+ #include <cmath>
++#include <cstdio>
++#include <cstdlib>
+ #include <stdexcept>
+
+ #include "error.h"
+@@ -226,5 +228,9 @@
+     st.tokens = tokens;
+     st.frames = frames;
+     st.samples = emitted;
++    if (std::getenv("SPEECH_IRODORI_TIMING")) {
++        std::fprintf(stderr, "irodori timing: backend=%s text=%.6f meanflow=%.6f dac=%.6f first=%.6f frames=%d\n",
++                     ggml_backend_name(backend_), st.text, st.sampling, st.codec, st.first_audio, frames);
++    }
+     return emitted;
+ }

@@ -2,6 +2,22 @@
 
 This history records public releases and earlier development milestones.
 
+## [0.6.0] - 2026-12-03
+
+### Added
+
+- Prepare exact Japanese navigation phrases for persistent local replay with the active engine and voice. Uncached requests flow through normal synthesis.
+- Optional Pocket Japanese Q8 backbone with BF16 codec using two existing pinned GGUF files. The pack uses independent conditioning and buffered playback.
+
+### Research
+
+- Ran standalone Irodori on Adreno Vulkan. A driver-workaround configuration produced finite audio with higher latency and worse Japanese readback than the CPU comparison.
+- Verified strict Hexagon placement for a fixed Irodori DACVAE decoder and a Fish vocoder convolution stage. The Fish stage improved, and the Irodori decoder ran slower.
+- Implemented per-layer Fish attention and vocoder state in a standalone decoder replay that preserved real utterance PCM within one count.
+- Compared selective Pocket codec precision and progressive schedules. The buffered mixed pack retains the BF16 codec, which had the stronger speaker similarity in the paired tests.
+
+[v0.6 measurements and reproduction](docs/V0.6-HARDWARE-ACCELERATION.md)
+
 ## [0.5.0] - 2026-12-02
 
 ### Added
@@ -73,6 +89,7 @@ This history records public releases and earlier development milestones.
 - Established the Fish S1-mini INT8 CPU baseline with a standalone ARM64 build, local voice conditioning and Android system TTS.
 - Set up the model and profile storage layout used by later builds. [Fish inference](docs/INFERENCE.md)
 
+[0.6.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.4.0
 [0.2.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.2.0
