@@ -3,16 +3,21 @@ package dev.animetts.tts
 import android.content.Context
 import android.media.AudioFormat
 import android.os.SystemClock
+import android.speech.tts.TextToSpeech
 import dev.animetts.engine.BackendId
 import dev.animetts.engine.GenerationSettings
 import dev.animetts.engine.InferenceBackend
+import dev.animetts.engine.VoiceCondition
 import dev.animetts.engine.createBackend
 import dev.animetts.storage.ModelManager
 import dev.animetts.storage.ProfileStore
+import dev.animetts.storage.VoiceProfile
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.Callable
 import java.util.concurrent.CancellationException
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -25,6 +30,7 @@ internal class Job {
 
 internal class Runtime private constructor(val context: Context) {
     companion object {
+        private const val PREPARED_LIMIT = 64L * 1024 * 1024
         @Volatile private var instance: Runtime? = null
         fun get(context: Context): Runtime = instance ?: synchronized(this) {
             instance ?: Runtime(context.applicationContext).also { instance = it }
@@ -41,13 +47,16 @@ internal class Runtime private constructor(val context: Context) {
     val profiles = ProfileStore(context)
     val comparisons = ComparisonStore(File(context.noBackupFilesDir, "comparisons"))
     private val worker = Executors.newSingleThreadExecutor()
+    private val requestSubmission = Any()
     private val cache = AudioCache(File(context.cacheDir, "speech"))
+    private val navigationCache = AudioCache(File(context.noBackupFilesDir, "navigation-phrases"))
     private val log = File(context.filesDir, "performance.log")
     private var engine: InferenceBackend? = null
     private var threadCount = 0
     private var owner: Job? = null
     private val warming = AtomicReference<Job?>(null)
     private val benchmarking = AtomicReference<Job?>(null)
+    private val preparing = AtomicReference<Job?>(null)
     @Volatile var benchmarkState = BackendBenchmark.State()
         private set
     @Volatile var provider = "Unloaded"
@@ -90,6 +99,7 @@ internal class Runtime private constructor(val context: Context) {
         }
         warming.getAndSet(null)?.let(::cancel)
         cancelBenchmark()
+        preparing.get()?.let(::cancel)
         synchronized(this) {
             owner?.let(::cancel)
             check(prefs.data.edit().putString("backend", id.name).commit())
@@ -152,6 +162,7 @@ internal class Runtime private constructor(val context: Context) {
         val settings = GenerationSettings(seed = 42L)
         check(benchmarking.compareAndSet(null, job)) { "A benchmark is already running" }
         warming.getAndSet(null)?.let(::cancel)
+        preparing.get()?.let(::cancel)
         benchmarkState = BackendBenchmark.State(
             running = true, message = "Waiting for the inference worker", sentence = text, voiceName = profile.name
         )
@@ -184,9 +195,90 @@ internal class Runtime private constructor(val context: Context) {
         }
     }
 
-    fun deleteProfile(id: String) { worker.submit { profiles.delete(id); cache.forget(id) }.get() }
+    fun deleteProfile(id: String) { worker.submit {
+        profiles.delete(id)
+        cache.forget(id)
+        navigationCache.forget(id)
+    }.get() }
     fun trimCache() { worker.execute { cache.trim(prefs.cacheMb * 1048576L) } }
     fun clearCache() { worker.submit { cache.trim(0) }.get() }
+    fun clearPreparedNavigation() { worker.submit { navigationCache.trim(0) }.get() }
+
+    private fun settingsFor(profile: VoiceProfile) = GenerationSettings(
+        temperature = profile.settings.optDouble("temperature", prefs.temperature.toDouble()).toFloat().coerceIn(0.1f, 1.5f),
+        topP = profile.settings.optDouble("topP", prefs.topP.toDouble()).toFloat().coerceIn(0.1f, 1f)
+    )
+
+    private fun cacheFields(
+        selected: BackendId, profile: VoiceProfile, text: String, locale: Locale, speed: Int, settings: GenerationSettings
+    ) = arrayOf(selected.cacheKey, profile.audioHash, profile.transcript, text, locale.toLanguageTag(),
+        speed.toString(), settings.toString(), profile.settings.toString())
+
+    private fun synthesizePcm(
+        model: InferenceBackend, text: String, voice: VoiceCondition, settings: GenerationSettings, speed: Int,
+        cancelled: () -> Boolean, output: (ByteArray) -> Unit
+    ) {
+        val rate = RateConverter(speed)
+        model.synthesize(text, voice, settings, cancelled) { output(rate.convert(it)) }
+        output(rate.finish())
+    }
+
+    /** Run explicit prep on the same worker as inference. A live request can interrupt it. */
+    fun prepareNavigation(job: Job, text: String, speed: Int, progress: (Int, Int) -> Unit): Int {
+        val phrases = text.lineSequence().filter(String::isNotBlank).distinct().toList()
+        require(phrases.isNotEmpty()) { "Enter at least one Japanese phrase" }
+        require(phrases.all { it.length <= TextToSpeech.getMaxSpeechInputLength() }) { "A phrase is too long for Android TTS" }
+        val selected = backend
+        val pack = model(selected)
+        check(pack.ready) { "Install ${selected.label} first" }
+        val profile = requireNotNull(profiles.active()) { "Create and activate a voice profile first" }
+        val settings = settingsFor(profile)
+        val work = Callable {
+            synchronized(this) { owner = job }
+            val cancelled = job.inferenceStopped::get
+            fun checkActive() {
+                if (cancelled() || selected != backend) throw CancellationException("Navigation preparation stopped")
+            }
+            try {
+                checkActive()
+                navigationCache.trim(PREPARED_LIMIT)
+                val model by lazy { open(selected) }
+                val voice by lazy { model.prepare(profile, profiles, cancelled) }
+                val paths = phrases.map { phrase ->
+                    val fields = cacheFields(selected, profile, phrase, Locale.JAPAN, speed, settings)
+                    navigationCache.path(profile.id, pack.revision, *fields)
+                }
+                for ((i, phrase) in phrases.withIndex()) {
+                    checkActive()
+                    progress(i, phrases.size)
+                    val path = paths[i]
+                    if (navigationCache.contains(path)) continue
+                    checkActive()
+                    navigationCache.generate(path, PREPARED_LIMIT, {}) { output ->
+                        synthesizePcm(model, phrase, voice, settings, speed, cancelled, output)
+                        checkActive()
+                    }
+                    check(navigationCache.contains(path)) { "Could not save prepared speech" }
+                }
+                paths.count(navigationCache::contains)
+            } finally {
+                synchronized(this) { if (owner === job) owner = null }
+            }
+        }
+        try {
+            val task = synchronized(requestSubmission) {
+                check(preparing.compareAndSet(null, job)) { "A navigation batch is already running" }
+                warming.getAndSet(null)?.let(::cancel)
+                cancelBenchmark()
+                worker.submit(work)
+            }
+            return task.get()
+        } catch (error: ExecutionException) {
+            throw (error.cause as? Exception ?: IllegalStateException("Could not prepare navigation speech", error))
+        } finally {
+            preparing.compareAndSet(job, null)
+        }
+    }
     @Synchronized fun clearLogs() { log.delete() }
     @Synchronized private fun record(source: String, first: Long, total: Long) {
         lastStats = "$source · first PCM ${first} ms · total ${total} ms"
@@ -210,37 +302,29 @@ internal class Runtime private constructor(val context: Context) {
             while (!job.inferenceStopped.get()) if (events.offer(event, 25, TimeUnit.MILLISECONDS)) return
             throw CancellationException()
         }
-        // An uninstalled pack must fail immediately, even when the worker is downloading it.
-        val task = if (!model(selected).ready) {
-            events.add(Event.Failed(IllegalStateException("Install the voice model first")))
-            null
-        } else worker.submit {
-            if (job.inferenceStopped.get()) return@submit
+        val synthesize = Runnable {
+            if (job.inferenceStopped.get()) return@Runnable
             synchronized(this) { owner = job }
             try {
                 val profile = if (id == null) profiles.active() else profiles.list().firstOrNull { it.id == id }
                 requireNotNull(profile) { "Create and activate a voice profile first" }
                 check(backend == selected) { "The AI engine changed before this request started" }
                 check(model(selected).ready) { "The voice model is missing or incomplete" }
-                val settings = overrideSettings ?: GenerationSettings(
-                    temperature = profile.settings.optDouble("temperature", prefs.temperature.toDouble()).toFloat().coerceIn(0.1f, 1.5f),
-                    topP = profile.settings.optDouble("topP", prefs.topP.toDouble()).toFloat().coerceIn(0.1f, 1f))
-                val path = cache.path(profile.id, selected.cacheKey, profile.audioHash, profile.transcript,
-                    text, locale.toLanguageTag(), speed.toString(), settings.toString(), profile.settings.toString())
+                val settings = overrideSettings ?: settingsFor(profile)
+                val fields = cacheFields(selected, profile, text, locale, speed, settings)
+                val path = cache.path(profile.id, *fields)
+                val prepared = navigationCache.path(profile.id, model(selected).revision, *fields)
                 val limit = prefs.cacheMb * 1048576L
                 val emit = { bytes: ByteArray -> if (bytes.isNotEmpty()) push(Event.Audio(bytes)) }
-                if (limit > 0 && cache.replay(path, emit)) push(Event.End("Audio cache"))
+                if (navigationCache.replay(prepared, emit)) push(Event.End("Prepared navigation"))
+                else if (limit > 0 && cache.replay(path, emit)) push(Event.End("Audio cache"))
                 else {
                     val model = open(selected)
                     val cancelled = { job.inferenceStopped.get() }
                     if (cancelled()) throw CancellationException()
                     val reference = model.prepare(profile, profiles, cancelled)
                     cache.generate(path, limit, emit) { output ->
-                        val rate = RateConverter(speed)
-                        model.synthesize(text, reference, settings, cancelled) {
-                            output(rate.convert(it))
-                        }
-                        output(rate.finish())
+                        synthesizePcm(model, text, reference, settings, speed, cancelled, output)
                     }
                     push(Event.End(model.provider))
                 }
@@ -253,6 +337,14 @@ internal class Runtime private constructor(val context: Context) {
             } finally {
                 synchronized(this) { if (owner === job) owner = null }
             }
+        }
+        val task = synchronized(requestSubmission) {
+            preparing.get()?.let(::cancel)
+            // An uninstalled pack must fail immediately, even when the worker is downloading it.
+            if (!model(selected).ready) {
+                events.add(Event.Failed(IllegalStateException("Install the voice model first")))
+                null
+            } else worker.submit(synthesize)
         }
         fun deliver(format: Format, bytes: ByteArray) {
             if (job.stopped.get()) throw CancellationException()

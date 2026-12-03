@@ -16,6 +16,10 @@ import dev.animetts.tts.BackendBenchmark
 import dev.animetts.tts.Runtime
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.CancellationException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import android.os.SystemClock
 
 /** Installed separately for on-device benchmarks. Reads private test inputs via run-as. */
@@ -88,6 +92,67 @@ class MatrixInstrumentation : Instrumentation() {
                 }
                 "benchmark-backends" -> {
                     benchmarkBackends(input, output, result)
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+                "navigation-cache" -> {
+                    val rt = Runtime.get(targetContext)
+                    val text = requireNotNull(arguments.getString("text"))
+                    val speed = arguments.getString("speed", "100").toInt()
+                    val job = Job()
+                    val start = SystemClock.elapsedRealtime()
+                    when (arguments.getString("action")) {
+                        "prepare" -> {
+                            val count = rt.prepareNavigation(job, text, speed) { _, _ -> }
+                            check(count == 1)
+                            result.putInt("phrases", count)
+                        }
+                        "hit", "miss" -> {
+                            var bytes = 0L
+                            rt.run(job, text, null, Locale.JAPAN, speed, false, null) { format, pcm ->
+                                check(format.rate == rt.backend.sampleRate && format.channels == 1)
+                                bytes += pcm.size
+                            }
+                            val hit = arguments.getString("action") == "hit"
+                            check(bytes > 0 && (rt.lastStats.startsWith("Prepared navigation") == hit)) { rt.lastStats }
+                            if (hit && !rt.prefs.preload) check(rt.provider == "Unloaded") { rt.provider }
+                            result.putLong("pcm_bytes", bytes)
+                            result.putString("timings", rt.lastStats)
+                        }
+                        "interrupt" -> {
+                            val pending = Job()
+                            val started = CountDownLatch(1)
+                            val executor = Executors.newSingleThreadExecutor()
+                            try {
+                                val other = requireNotNull(arguments.getString("pendingText"))
+                                check(other != text)
+                                val preparation = executor.submit<Throwable?> {
+                                    runCatching {
+                                        rt.prepareNavigation(pending, other, speed) { _, _ ->
+                                            started.countDown()
+                                            val deadline = SystemClock.elapsedRealtime() + 5_000
+                                            while (!pending.inferenceStopped.get() && SystemClock.elapsedRealtime() < deadline) {
+                                                SystemClock.sleep(5)
+                                            }
+                                            check(pending.inferenceStopped.get()) { "Live request did not interrupt preparation" }
+                                        }
+                                    }.exceptionOrNull()
+                                }
+                                check(started.await(5, TimeUnit.SECONDS)) { "Preparation did not reach the worker" }
+                                var bytes = 0L
+                                rt.run(job, text, null, Locale.JAPAN, speed, false, null) { _, pcm -> bytes += pcm.size }
+                                check(bytes > 0 && rt.lastStats.startsWith("Prepared navigation")) { rt.lastStats }
+                                check(preparation.get(5, TimeUnit.SECONDS) is CancellationException)
+                                result.putString("timings", rt.lastStats)
+                                result.putString("preparation", "cancelled by live request")
+                            } finally {
+                                rt.cancel(pending)
+                                executor.shutdownNow()
+                            }
+                        }
+                        else -> error("Expected prepare, hit, miss or interrupt")
+                    }
+                    result.putLong("wall_ms", SystemClock.elapsedRealtime() - start)
                     finish(Activity.RESULT_OK, result)
                     return
                 }

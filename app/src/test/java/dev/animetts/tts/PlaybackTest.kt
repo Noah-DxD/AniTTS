@@ -59,4 +59,25 @@ class PlaybackTest {
         cache.forget("v2")
         assertFalse(second.exists())
     }
+
+    @Test fun preparedCachePersistsSeparatelyAndRequiresAnExactUtterance() {
+        val automatic = AudioCache(folder.newFolder("automatic"))
+        val root = folder.newFolder("prepared")
+        val prepared = AudioCache(root)
+        val original = prepared.path("voice", "rev", "ja-JP", "100", "300メートル先、左折してください。")
+        val otherDistance = prepared.path("voice", "rev", "ja-JP", "100", "500メートル先、左折してください。")
+        val otherDirection = prepared.path("voice", "rev", "ja-JP", "100", "300メートル先、右折してください。")
+        val pcm = byteArrayOf(1, 0, 2, 0)
+        prepared.generate(original, 64, {}) { it(pcm) }
+        val abandoned = java.io.File(original.parentFile, "abandoned.pcm.part").apply { writeBytes(pcm) }
+        automatic.trim(0)
+        val reopened = AudioCache(root)
+        reopened.trim(64)
+        assertFalse(abandoned.exists())
+        assertTrue(reopened.replay(original) { assertArrayEquals(pcm, it) })
+        assertFalse(reopened.contains(otherDistance))
+        assertFalse(reopened.contains(otherDirection))
+        reopened.forget("voice")
+        assertFalse(reopened.contains(original))
+    }
 }
