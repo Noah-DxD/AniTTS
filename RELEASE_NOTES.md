@@ -26,7 +26,7 @@ The mixed pack scored 0.7682 speaker cosine, versus 0.7052 for Q8 and 0.7786 for
 
 - **Irodori Q8 on Adreno Vulkan.** The default configuration crashed. Disabling FP16 and graph fusion yielded one finite request with first PCM at 5.742 s. The Japanese ASR readback did not recover the navigation distance and turn. [Irodori report](https://github.com/Noah-DxD/AniTTS/blob/v0.6.0/docs/IRODORI-V06.md)
 - **Qualcomm Hexagon HTP.** Strict placement traces verified execution of the fixed Irodori decoder and one Fish convolution stage. The Fish stage took 14.11–15.14 ms warm on HTP versus 23.04–27.26 ms on CPU. The Irodori decoder ran slower on HTP. QNN GPU session creation failed on the tested convolution layouts. [Placement and component timings](https://github.com/Noah-DxD/AniTTS/blob/v0.6.0/experiments/qnn/README.md)
-- **Stateful Fish vocoder.** The desktop prototype preserved decoded Japanese speech within one PCM16 count. Total decoder time improved, while the first block took longer. Fish uses the existing decoder in the app. [Stateful decoder report](https://github.com/Noah-DxD/AniTTS/blob/v0.6.0/docs/FISH-STATEFUL-OPTIMIZATION.md)
+- **Stateful Fish decoder.** Combined attention and vocoder state reduced desktop decoder time from 8.894 to 4.981 s on real Japanese speech. The PCM matched within one count and the first block took longer. Fish uses the existing decoder in the app. [Stateful decoder report](https://github.com/Noah-DxD/AniTTS/blob/v0.6.0/docs/FISH-STATEFUL-OPTIMIZATION.md)
 
 ## Install or update
 

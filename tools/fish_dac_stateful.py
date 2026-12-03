@@ -138,6 +138,23 @@ def save_pcm(path, samples):
         stream.setparams((1, 2, 44100, 0, "NONE", "not compressed"))
         stream.writeframes(samples.astype("<i2").tobytes())
 
+def empty_attention(cache):
+    return {past: np.zeros([0 if d == "past_frames" else d for d in dims], np.float32)
+            for past, _, _, dims in cache}
+
+
+def decode_attention(session, cache, states, codes, start, end):
+    queries = np.arange(start, end, dtype=np.int64)
+    keys = np.arange(max(0, start - WINDOW), end, dtype=np.int64)
+    mask = (keys[None, :] <= queries[:, None]) & (keys[None, :] >= queries[:, None] - WINDOW + 1)
+    outputs, ms = timed(session, {"indices": codes[:, :, start:end], "positions": queries,
+                                  "causal_window": mask[None, None, :, :], **states})
+    for (past, _, axis, _), value in zip(cache, outputs[1:], strict=True):
+        keep = [slice(None)] * value.ndim
+        keep[axis] = slice(-WINDOW, None)
+        states[past] = np.ascontiguousarray(value[tuple(keep)])
+    return outputs[0], ms, len(keys)
+
 
 def compare(model_dir, output, threads, code_path):
     from os import link
@@ -152,35 +169,26 @@ def compare(model_dir, output, threads, code_path):
         shutil.copyfile(sidecar, output / sidecar.name)
     cache = stateful_graph(output / "head.onnx", output / "head-kv.onnx")
     head, stateful, tail, decoder = sessions(model_dir, output, threads)
-    states = {past: np.zeros([0 if d == "past_frames" else d for d in dims], np.float32)
-              for past, _, _, dims in cache}
+    states = empty_attention(cache)
     total = np.zeros(3)
     history_latents = np.zeros((1, HEADS * WIDTH, 0), np.float32)
     audio = []
     start = 0
     print("frames,new,kv_frames,full_head_ms,kv_head_ms,bounded_tail_ms,max_latent_error")
     for end in checkpoints:
-        queries = np.arange(start, end, dtype=np.int64)
-        keys = np.arange(max(0, start - WINDOW), end, dtype=np.int64)
-        mask = (keys[None, :] <= queries[:, None]) & (keys[None, :] >= queries[:, None] - WINDOW + 1)
         (baseline,), old_ms = timed(head, {"indices": codes[:, :, :end]})
-        outputs, new_ms = timed(stateful, {"indices": codes[:, :, start:end], "positions": queries,
-                                           "causal_window": mask[None, None, :, :], **states})
-        for (past, _, axis, _), value in zip(cache, outputs[1:], strict=True):
-            keep = [slice(None)] * value.ndim
-            keep[axis] = slice(-WINDOW, None)
-            states[past] = np.ascontiguousarray(value[tuple(keep)])
+        latents, new_ms, key_frames = decode_attention(stateful, cache, states, codes, start, end)
         history_frames = history_latents.shape[2]
-        retained = np.concatenate((history_latents, outputs[0]), axis=2)
+        retained = np.concatenate((history_latents, latents), axis=2)
         (pcm,), tail_ms = timed(tail, {"indices": codes[:, :, start - history_frames:end],
                                      CONDITIONED_LATENTS: retained})
         audio.append(pcm.reshape(-1)[history_frames * SAMPLES_PER_FRAME:])
         history_latents = np.ascontiguousarray(retained[:, :, -HISTORY:])
-        error = float(np.max(np.abs(baseline[:, :, start:end] - outputs[0])))
+        error = float(np.max(np.abs(baseline[:, :, start:end] - latents)))
         if error > 0.001 or not np.isfinite(error):
             raise ValueError(f"Latent parity failed at {end} frames: {error}")
         total += (old_ms, new_ms, tail_ms)
-        print(f"{end},{end-start},{len(keys)},{old_ms:.3f},{new_ms:.3f},{tail_ms:.3f},{error:.8g}", flush=True)
+        print(f"{end},{end-start},{key_frames},{old_ms:.3f},{new_ms:.3f},{tail_ms:.3f},{error:.8g}", flush=True)
         start = end
     reference = decoder.run(None, {"indices": codes})[0].reshape(-1)
     output_pcm = np.concatenate(audio)

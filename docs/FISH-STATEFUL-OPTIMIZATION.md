@@ -117,6 +117,21 @@ Add `--fixed-frames 8` with a fresh output directory to export a first-block gra
 
 A separate fixed test extracted the 4× transposed convolution at stage three. Its FP32 input shape is `[1, 384, 2048]`, its output is `[1, 192, 8196]`, and its relocated weights use 2.36 MB. A desktop replay of private intermediate activations matched every float from the fixed full graph. The isolated test makes it possible to measure QNN placement and CPU parity while transferring only one layer's weights.
 
+### Combined streaming decoder
+
+A four-thread desktop run connected the persistent attention head directly to the per-layer stateful vocoder. The decoder received the same 96 real acoustic frames in four chunks and emitted only the new PCM in each call. The reference ran the original decoder at each growing prefix and took the same suffixes as the app. All 196,608 new samples matched the growing-prefix path within one PCM16 count.
+
+| Runtime calls | Original growing-prefix decoder | Persistent attention and vocoder |
+| --- | ---: | ---: |
+| First 8 frames | 391.46 ms | 435.63 ms |
+| All four chunks | 8,894.13 ms | 4,981.18 ms |
+
+This single run excluded model opening, autoregressive generation and playback. It reduced total decoder compute by 44% on this desktop setup. The first block remained slower. This prototype stays separate from Android synthesis. Both waveform replays were saved privately.
+
+```powershell
+python tools/fish_dac_vocoder.py .work/model .work/fish-combined --threads 4 --codes .work/private/generated.npy --streaming-decoder
+```
+
 ## Fixed shapes, quantization and Adreno
 
 The desktop 32-frame bucket fixed the input and output lengths. Right-padding an 8- or 28-frame input with either zero or high legal codes preserved the valid prefix to within one PCM16 unit, with peak float error `1.04e-6`. The padded 8-frame call took 1.79–2.02 s, versus 0.56 s for the dynamic graph. This is a compatibility test for a future execution provider. Keep the CPU's dynamic shape for short requests. A fixed provider test should try the convolution suffix first, with separate buckets for typical emission sizes and confirmed on-device node placement. The full fixed graph still requires shape folding for its causal mask and review of unsupported operators. [ORT shape tool](https://onnxruntime.ai/docs/tutorials/mobile/helpers/make-dynamic-shape-fixed.html) · [QNN partitioning and requirements](https://github.com/onnxruntime/onnxruntime-qnn/blob/main/docs/execution_providers/QNN-ExecutionProvider.md#model-requirements)

@@ -12,7 +12,9 @@ import onnx
 from onnx import TensorProto, helper, numpy_helper
 import onnxruntime as ort
 
-from fish_dac_stateful import HISTORY, load_codes, pcm16, save_pcm, timed
+from fish_dac_stateful import (
+    HISTORY, decode_attention, empty_attention, load_codes, pcm16, save_pcm, stateful_graph, timed,
+)
 from fish_dac_validation import CONDITIONED_LATENTS, SAMPLES_PER_FRAME, export_graphs
 
 
@@ -185,16 +187,20 @@ def replay(bounded, stateful, states, latents, codes, checkpoints, pass_number):
     return pcm16(np.concatenate(baseline_audio)), pcm16(np.concatenate(streamed_audio)), np.array(timings)
 
 
-def compare(model_dir, output, threads, code_path, passes):
-    codes, checkpoints = load_codes(code_path)
-    states = prepare(model_dir, output, None)
-
+def cpu_options(threads):
     options = ort.SessionOptions()
     options.intra_op_num_threads = threads
     options.inter_op_num_threads = 1
     options.enable_cpu_mem_arena = False
     options.enable_mem_pattern = False
     options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+    return options
+
+
+def compare(model_dir, output, threads, code_path, passes):
+    codes, checkpoints = load_codes(code_path)
+    states = prepare(model_dir, output, None)
+    options = cpu_options(threads)
 
     def session(path):
         return ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
@@ -231,6 +237,46 @@ def compare(model_dir, output, threads, code_path, passes):
         save_pcm(output / "stateful.wav", result)
 
 
+def compare_decoder(model_dir, output, threads, code_path):
+    codes, checkpoints = load_codes(code_path)
+    layers = prepare(model_dir, output, None)
+    attention = stateful_graph(output / "head.onnx", output / "head-kv.onnx")
+    options = cpu_options(threads)
+    providers = ["CPUExecutionProvider"]
+    head = ort.InferenceSession(str(output / "head-kv.onnx"), options, providers=providers)
+    vocoder = ort.InferenceSession(str(output / "vocoder-state.onnx"), options, providers=providers)
+    original = ort.InferenceSession(str(model_dir / "dac_decoder.onnx"), options, providers=providers)
+    kv = empty_attention(attention)
+    histories = {layer.past: np.zeros(layer.shape, dtype=np.float32) for layer in layers}
+    baseline_audio = []
+    streamed_audio = []
+    totals = np.zeros(3)
+    start = 0
+    print("frames,new,original_ms,attention_ms,vocoder_ms,max_pcm16_delta", flush=True)
+    for end in checkpoints:
+        (baseline,), original_ms = timed(original, {"indices": codes[:, :, :end]})
+        latents, attention_ms, _ = decode_attention(head, attention, kv, codes, start, end)
+        (waveform, *state), vocoder_ms = timed(vocoder, {CONDITIONED_LATENTS: latents, **histories})
+        histories = {layer.past: value for layer, value in zip(layers, state, strict=True)}
+        pcm = waveform.reshape(-1)
+        if pcm.size != (end - start) * SAMPLES_PER_FRAME or not np.isfinite(pcm).all():
+            raise ValueError(f"Invalid streaming waveform at {end} frames")
+        reference = pcm16(baseline.reshape(-1)[start * SAMPLES_PER_FRAME:])
+        streamed = pcm16(pcm)
+        delta = np.max(np.abs(reference - streamed))
+        if delta > 2:
+            raise ValueError(f"Streaming PCM exceeded parity tolerance at {end} frames: {delta}")
+        totals += (original_ms, attention_ms, vocoder_ms)
+        baseline_audio.append(reference)
+        streamed_audio.append(streamed)
+        print(f"{end},{end-start},{original_ms:.3f},{attention_ms:.3f},{vocoder_ms:.3f},{delta}", flush=True)
+        start = end
+    print(f"Total original {totals[0]:.2f} ms, streaming {totals[1:].sum():.2f} ms")
+    if code_path is not None:
+        save_pcm(output / "original.wav", np.concatenate(baseline_audio))
+        save_pcm(output / "stateful.wav", np.concatenate(streamed_audio))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", type=Path)
@@ -238,7 +284,9 @@ def main():
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--passes", type=int, default=1)
     parser.add_argument("--codes", type=Path, help="private integer .npy acoustic codes [1, 10, frames]")
-    parser.add_argument("--fixed-frames", type=int, help="only export a fixed-size graph for provider testing")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--fixed-frames", type=int, help="only export a fixed-size graph for provider testing")
+    mode.add_argument("--streaming-decoder", action="store_true", help="run attention KV and vocoder state together")
     args = parser.parse_args()
     if args.threads < 1 or args.passes < 1:
         parser.error("--threads and --passes must be positive")
@@ -248,7 +296,10 @@ def main():
             parser.error("--fixed-frames must be positive")
         prepare(model, output, args.fixed_frames)
         return
-    compare(model, output, args.threads, args.codes, args.passes)
+    elif args.streaming_decoder:
+        compare_decoder(model, output, args.threads, args.codes)
+    else:
+        compare(model, output, args.threads, args.codes, args.passes)
 
 
 if __name__ == "__main__":
