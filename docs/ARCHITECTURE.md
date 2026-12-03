@@ -1,6 +1,6 @@
 # Architecture
 
-Anime Voice exposes one Android TTS service. Fish Audio supplies Japanese, English and Dutch. The experimental Pocket TTS Japanese Q8, Pocket TTS Japanese BF16 and Qwen3-TTS 0.6B backends expose Japanese. Each profile shares its recording and transcript across the engines, with each engine maintaining its own conditioning. The ARM64 APK carries the runtimes and model manifests. Each weight pack installs and deletes separately.
+Anime Voice exposes one Android TTS service. Fish Audio supplies Japanese, English and Dutch. The experimental Pocket TTS Japanese Q8, BF16 and Q8 backbone with BF16 codec packs and Qwen3-TTS 0.6B expose Japanese. Each profile shares its recording and transcript across the engines, with each engine maintaining its own conditioning. The ARM64 APK carries the runtimes and model manifests. Each weight pack installs and deletes separately.
 
 ## Synthesis request
 
@@ -14,7 +14,7 @@ Anime Voice exposes one Android TTS service. Fish Audio supplies Japanese, Engli
 
 The GGUF engines reuse codec.cpp and a common JNI bridge. They decode references at 24,000 Hz using the recording's original amplitude. Both Pocket packs use the pinned Japanese text preprocessing rules and audio-only reference conditioning. Qwen uses reference audio and the exact transcript for in-context conditioning. The engines return 24,000 Hz mono PCM. Each conditioning file is keyed by backend format, model revision and recording hash. Qwen's key also includes the transcript hash. Q8 and BF16 retain independent model folders, conditioning and generated audio cache identities.
 
-For single-segment Pocket Q8 requests, the bridge begins decoding at a four-frame prefix and sends each newly available PCM suffix once. It retains the causal prefix and decodes progressively longer ranges as generation advances. Requests with multiple text segments retain segment joins. Pocket BF16 releases PCM after the native runner finishes the utterance. This avoids starting playback while the BF16 CPU decoder is still catching up. The bridge checks cancellation between PCM blocks in both modes. [Pocket streaming and parity](../experiments/pocket/streaming-notes.md) · [BF16 measurements](V0.5-HIGH-QUALITY-ENGINES.md)
+For single-segment Pocket Q8 requests, the bridge begins decoding at a four-frame prefix and sends each newly available PCM suffix once. It retains the causal prefix and decodes progressively longer ranges as generation advances. Requests with multiple text segments retain segment joins. The packs using a BF16 codec release PCM after the native runner finishes the utterance. This avoids starting playback while the BF16 CPU decoder is still catching up. The bridge checks cancellation between PCM blocks in both modes. [Pocket streaming and parity](../experiments/pocket/streaming-notes.md) · [Mixed precision measurements](POCKET-MIXED-PRECISION.md)
 
 The in-app benchmark uses the same runtime and bypasses completed-utterance caching and fallback. It runs the same target and profile through installed engines one by one and saves cold and warm WAVs. A comparison directory owns a byte-exact copy of the reference and a JSON manifest with the prompt, model revisions, loading and conditioning times, PCM block timings, available battery and thermal snapshots, and optional human ratings. The review screen plays the saved recordings. Android's file picker receives a WAV or the comparison archive only when the user exports it. An Android synthesis request can cancel an active benchmark. [Comparison implementation](../app/src/main/java/dev/animetts/tts/ComparisonStore.kt) · [Verified results](V0.5-HIGH-QUALITY-ENGINES.md)
 
@@ -33,6 +33,8 @@ The split Fish DAC prototype bounds vocoder history in the component probe. Fish
 Model installation stages files in app-private storage. A complete install checks the pinned byte counts and SHA-256 digests before promotion. ORT opens graph paths with the external data files beside them. App updates preserve this data. Clearing app data or uninstalling removes it.
 
 Profiles, weights and saved comparisons use Android's no-backup directory. Profile ZIPs carry the recording, transcript, optional image, settings and compatible cached tokens. Comparison ZIPs carry the reference, generated audio and measurement manifest. The utterance cache keys include the model generation, voice, reference digest, transcript, exact text, language, rate and generation settings. Only explicitly initiated model downloads need the Internet permission. There is no account, telemetry, hosted inference or translation.
+
+Prepared navigation audio uses a separate 64 MiB least-recently-used cache in the no-backup directory. It adds the pinned pack revision to the ordinary utterance identity. A matching live request reads the saved PCM without opening the model. The same worker serializes preparation and synthesis, with live jobs cancelling queued or active preparation. Incomplete files are never replayed and trimming removes abandoned partials after a process exit.
 
 ## Verification surfaces
 
