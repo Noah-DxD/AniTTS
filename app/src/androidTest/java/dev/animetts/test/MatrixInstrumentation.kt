@@ -318,8 +318,9 @@ class MatrixInstrumentation : Instrumentation() {
             check(state.failures.isEmpty() && state.results.size == installed) {
                 state.failures.joinToString { "${it.backendId}: ${it.message}" }.ifEmpty { state.message }
             }
-            val pockets = setOf(BackendId.POCKET, BackendId.POCKET_BF16)
-            if (state.results.map { it.backendId }.containsAll(pockets)) {
+            val pocketVariants = setOf(BackendId.POCKET, BackendId.POCKET_BF16, BackendId.POCKET_MIXED)
+            val pockets = state.results.map { it.backendId }.filter { it in pocketVariants }
+            if (pockets.size > 1) {
                 val files = pockets.map { backend ->
                     profiles.ggufCondition(profile, backend, rt.model(backend).revision, { false }) { _, _ ->
                         error("Missing conditioning cache after synthesis for ${backend.name}")

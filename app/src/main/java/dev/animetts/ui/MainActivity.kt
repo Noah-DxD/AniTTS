@@ -616,6 +616,7 @@ class MainActivity : Activity() {
             BackendId.FISH -> "INT8 slow transformer · FP32 fast transformer and DAC"
             BackendId.POCKET -> "Experimental · Japanese 6-layer Q8 · GGUF"
             BackendId.POCKET_BF16 -> "Experimental · Japanese six-layer BF16 · Buffered playback"
+            BackendId.POCKET_MIXED -> "Experimental · Japanese Q8 backbone · BF16 codec · Buffered playback"
             BackendId.QWEN -> "Japanese · Q4 GGUF backbone and Q8/Q4 codec · CPU"
         })
         val ready = model.ready
@@ -641,7 +642,8 @@ class MainActivity : Activity() {
         }
         label(item, when (id) {
             BackendId.FISH -> "Fish Audio S1-mini and the crobs808 ONNX conversion are licensed under CC BY-NC-SA 4.0."
-            BackendId.POCKET, BackendId.POCKET_BF16 -> "Japanese model by takuma104, adapted from Kyutai Pocket TTS. Model license · CC BY 4.0."
+            BackendId.POCKET, BackendId.POCKET_BF16, BackendId.POCKET_MIXED ->
+                "Japanese model by takuma104, adapted from Kyutai Pocket TTS. Model license · CC BY 4.0."
             BackendId.QWEN -> "Qwen3-TTS 0.6B Base by the Qwen team, converted to GGUF by BricksDisplay. Model license · Apache 2.0."
         })
         button(item, "Third-party licenses") {

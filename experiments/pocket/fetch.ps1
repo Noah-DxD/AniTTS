@@ -1,5 +1,5 @@
 param([switch]$WindowsTools, [switch]$RuntimeOnly,
-    [ValidateSet("pocket", "pocket-bf16", "qwen")][string]$ModelName = "pocket")
+    [ValidateSet("pocket", "pocket-bf16", "pocket-mixed", "qwen")][string]$ModelName = "pocket")
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
 $bin = (New-Item -ItemType Directory -Path "$root/.work/pocket-bin" -Force).FullName

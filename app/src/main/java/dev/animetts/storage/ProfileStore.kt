@@ -131,6 +131,7 @@ class ProfileStore(context: Context) {
         val name = when (backend) {
             BackendId.POCKET -> "pocket-raw24k-v2-$revision"
             BackendId.POCKET_BF16 -> "pocket-bf16-raw24k-v2-$revision"
+            BackendId.POCKET_MIXED -> "pocket-q8-bf16-raw24k-v2-$revision"
             BackendId.QWEN -> "qwen-raw24k-v1-$revision"
             BackendId.FISH -> error("Fish uses reference tokens")
         }
