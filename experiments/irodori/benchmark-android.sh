@@ -2,8 +2,8 @@
 # Run inside the standalone staging directory with an authorized local model and voice.
 set -eu
 
-if [ "$#" -lt 4 ] || [ "$#" -gt 5 ]; then
-    echo "Usage: sh benchmark-android.sh MODEL.gguf VOICE.gguf PROMPTS.txt OUTPUT.wav [THREADS]" >&2
+if [ "$#" -lt 4 ] || [ "$#" -gt 6 ]; then
+    echo "Usage: sh benchmark-android.sh MODEL.gguf VOICE.gguf PROMPTS.txt OUTPUT.wav [THREADS] [DEVICE]" >&2
     exit 2
 fi
 
@@ -12,6 +12,8 @@ voice=$2
 prompts=$3
 output=$4
 threads=${5:-6}
+device=${6:-cpu}
+speech=${IRODORI_SPEECH_EXECUTABLE:-./speech}
 
 sensors() {
     echo "$1"
@@ -20,7 +22,7 @@ sensors() {
 }
 
 sensors 'Before synthesis'
-SPEECH_NO_UPDATE_CHECK=1 ./speech tts "$model" --device cpu --threads "$threads" \
+SPEECH_NO_UPDATE_CHECK=1 "$speech" tts "$model" --device "$device" --threads "$threads" \
     --add-voice "sample=$voice" --voice sample --language ja --seed 42 -v \
     -o "$output" < "$prompts" &
 child=$!
