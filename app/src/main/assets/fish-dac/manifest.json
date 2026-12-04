@@ -1,0 +1,17 @@
+{
+  "revision": "d4190d8a5741586f4e4253ff358e8d5e90c33bb5",
+  "files": [
+    {
+      "name": "head-kv.onnx",
+      "asset": "head-kv.pb",
+      "bytes": 1309687,
+      "sha256": "ae5f3ce1b6ea0d8df6768c3bacea585e74e899c8fbc15ca1f3e0c4d254e13882"
+    },
+    {
+      "name": "vocoder-state.onnx",
+      "asset": "vocoder-state.pb",
+      "bytes": 1041602,
+      "sha256": "be4216ca54610c5e63ef8384b7ce899395f05ddc266f57ca62261eb92148670c"
+    }
+  ]
+}
