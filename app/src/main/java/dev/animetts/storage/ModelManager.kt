@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.OperationCanceledException
 import android.provider.DocumentsContract
 import dev.animetts.engine.BackendId
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -26,6 +27,35 @@ class ModelManager(context: Context, private val backend: BackendId = BackendId.
     val ready: Boolean get() = stamp.isFile && runCatching { pack.stamp(modelDir) == stamp.readText() }.getOrDefault(false)
     val totalBytes: Long get() = pack.total
     val installedBytes: Long get() = listOf(modelDir, stage).sumOf { dir -> dir.listFiles()?.sumOf { it.length() } ?: 0L }
+
+    internal fun prepareStatefulFishDecoder(): File = synchronized(lock) {
+        check(backend == BackendId.FISH && ready) { "Install and verify the Fish model first" }
+        val metadata = JSONObject(app.assets.open("fish-dac/manifest.json").bufferedReader().use { it.readText() })
+        check(metadata.getString("revision") == revision) { "The stateful decoder requires its pinned Fish model revision" }
+        val files = metadata.getJSONArray("files")
+        val expected = mapOf("head-kv.onnx" to "head-kv.pb", "vocoder-state.onnx" to "vocoder-state.pb")
+        check(files.length() == expected.size) { "Incomplete stateful decoder templates" }
+        val seen = mutableSetOf<String>()
+        for (index in 0 until files.length()) {
+            val row = files.getJSONObject(index)
+            val spec = ModelFile(row.getString("name"), row.getLong("bytes"), row.getString("sha256"))
+            val asset = row.getString("asset")
+            check(seen.add(spec.name) && expected[spec.name] == asset) { "Unexpected stateful decoder template" }
+            val output = File(modelDir, spec.name)
+            if (spec.matches(output)) continue
+            val partial = File.createTempFile(".fish-dac-", ".part", modelDir)
+            try {
+                app.assets.open("fish-dac/$asset").use { input ->
+                    partial.outputStream().use { out -> boundedCopy(input, out, spec.bytes) }
+                }
+                check(spec.matches(partial)) { "Stateful decoder template integrity failure" }
+                publish(partial, output)
+            } finally {
+                partial.delete()
+            }
+        }
+        modelDir
+    }
 
     fun verify(cancelled: Cancel = { false }, progress: Progress = { _, _ -> }): Boolean = synchronized(lock) {
         var count = 0L

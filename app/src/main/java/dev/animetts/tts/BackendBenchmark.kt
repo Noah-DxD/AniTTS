@@ -33,7 +33,8 @@ internal object BackendBenchmark {
         "Expressive" to EXPRESSIVE_SENTENCE
     )
 
-    data class Target(val id: BackendId, val modelBytes: Long, val revision: String)
+    data class Target(val id: BackendId, val modelBytes: Long, val revision: String, val cacheKey: String = id.cacheKey)
+    data class GraphTiming(val graph: String, val loadNanos: Long, val runNanos: Long, val calls: Long)
 
     data class Pass(
         val firstPcmMs: Long,
@@ -48,7 +49,8 @@ internal object BackendBenchmark {
         val modelLoadMs: Long = 0,
         val referenceConditioningMs: Long = 0,
         val pcmCallbacks: Int = 0,
-        val maxPlaybackGapMs: Long = 0
+        val maxPlaybackGapMs: Long = 0,
+        val graphTimings: List<GraphTiming> = emptyList()
     ) {
         val realTimeFactor: Double get() = synthesisMs / 1000.0 / durationSeconds
     }
@@ -84,6 +86,7 @@ internal object BackendBenchmark {
         unload: () -> Unit,
         cancelled: () -> Boolean,
         deviceReading: () -> DeviceReading?,
+        warmRepetitions: Int,
         onPass: (Target, String, String, Pass) -> Unit,
         onState: (State) -> Unit
     ): State {
@@ -125,17 +128,17 @@ internal object BackendBenchmark {
                         synthesize = { backend.synthesize(text, voice, settings, cancelled, it) }
                     ).copy(modelLoadMs = modelLoadMs, referenceConditioningMs = referenceConditioningMs)
                     onPass(target, backend.provider, "cold", cold)
-                    publish(true, "${id.label} · Warm synthesis")
-                    val warm = measure(
-                        File(outputDir, "$name-warm.wav"), id.sampleRate, includePreparation = false, cancelled = cancelled,
-                        deviceReading = deviceReading,
-                        prepare = {
-                            backend.warm(voice, cancelled)
-                        },
-                        synthesize = { backend.synthesize(text, voice, settings, cancelled, it) }
-                    )
-                    onPass(target, backend.provider, "warm", warm)
-                    measurements.add(Measurement(id, backend.provider, target.modelBytes, cold, warm))
+                    val warm = (1..warmRepetitions).map { run ->
+                        val passName = if (run == 1) "warm" else "warm-$run"
+                        publish(true, "${id.label} · Warm synthesis $run/$warmRepetitions")
+                        measure(
+                            File(outputDir, "$name-$passName.wav"), id.sampleRate, includePreparation = false,
+                            cancelled = cancelled, deviceReading = deviceReading,
+                            prepare = { backend.warm(voice, cancelled) },
+                            synthesize = { backend.synthesize(text, voice, settings, cancelled, it) }
+                        ).also { onPass(target, backend.provider, passName, it) }
+                    }
+                    measurements.add(Measurement(id, backend.provider, target.modelBytes, cold, warm.first()))
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {

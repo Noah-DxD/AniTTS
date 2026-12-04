@@ -53,6 +53,7 @@ internal class Runtime private constructor(val context: Context) {
     private val log = File(context.filesDir, "performance.log")
     private var engine: InferenceBackend? = null
     private var threadCount = 0
+    private var engineStateful = false
     private var owner: Job? = null
     private val warming = AtomicReference<Job?>(null)
     private val benchmarking = AtomicReference<Job?>(null)
@@ -79,13 +80,18 @@ internal class Runtime private constructor(val context: Context) {
         synchronized(this) { engine?.close(); engine = null }
         provider = "Unloaded"
     }
-    private fun open(id: BackendId, threads: Int = prefs.threads): InferenceBackend {
+    private fun open(
+        id: BackendId, threads: Int = prefs.threads, statefulFish: Boolean = prefs.statefulFish,
+        graphTiming: ((String, Boolean, Long) -> Unit)? = null
+    ): InferenceBackend {
         val pack = model(id)
+        val stateful = id == BackendId.FISH && statefulFish
         check(pack.ready) { "Install and verify ${id.label} first" }
-        if (engine?.id != id || threads != threadCount) {
+        if (engine?.id != id || threads != threadCount || engineStateful != stateful) {
             unload()
             threadCount = threads
-            val opened = createBackend(id, pack, threadCount)
+            val opened = createBackend(id, pack, threadCount, stateful, graphTiming)
+            engineStateful = stateful
             synchronized(this) { engine = opened }
             provider = opened.provider
         }
@@ -108,15 +114,34 @@ internal class Runtime private constructor(val context: Context) {
         if (prefs.preload) preload()
     }
 
+    fun selectFishDecoder(stateful: Boolean) {
+        if (prefs.statefulFish == stateful) return
+        check(!stateful || model(BackendId.FISH).ready) { "Install and verify the Fish model first" }
+        cancelBenchmark()
+        if (backend == BackendId.FISH) {
+            warming.getAndSet(null)?.let(::cancel)
+            preparing.get()?.let(::cancel)
+        }
+        synchronized(this) {
+            if (backend == BackendId.FISH) owner?.let(::cancel)
+            check(prefs.data.edit().putBoolean("statefulFish", stateful).commit())
+        }
+        worker.execute { if (engine?.id == BackendId.FISH && engineStateful != prefs.statefulFish) unload() }
+        if (backend == BackendId.FISH && prefs.preload) preload()
+    }
+
+    private fun statefulFish(id: BackendId) = id == BackendId.FISH && prefs.statefulFish
+
     fun preload() {
         val job = Job()
         val selected = backend
+        val stateful = statefulFish(selected)
         warming.getAndSet(job)?.let(::cancel)
         worker.execute {
             try {
-                if (job.stopped.get() || selected != backend) return@execute
+                if (job.stopped.get() || selected != backend || stateful != statefulFish(selected)) return@execute
                 synchronized(this) { owner = job }
-                val model = open(selected)
+                val model = open(selected, statefulFish = stateful)
                 val profile = profiles.active()
                 val reference = profile?.let { model.prepare(it, profiles, job.stopped::get) }
                 model.preload(job.stopped::get)
@@ -148,13 +173,17 @@ internal class Runtime private constructor(val context: Context) {
         benchmarking.get()?.let(::cancel)
     }
 
-    fun startBenchmark(text: String, profileId: String, engines: Set<BackendId>? = null) {
+    fun startBenchmark(
+        text: String, profileId: String, engines: Set<BackendId>? = null, statefulFish: Boolean = prefs.statefulFish,
+        warmRepetitions: Int = 1
+    ) {
         val profile = requireNotNull(profiles.list().firstOrNull { it.id == profileId }) { "Choose a voice profile" }
         require(text.isNotBlank()) { "Choose a sentence" }
+        require(warmRepetitions in 1..3)
         val installed = BackendId.entries.filter { model(it).ready }
         require(engines == null || installed.containsAll(engines)) { "Install the requested comparison engines first" }
         val targets = installed.filter { engines == null || it in engines }.map {
-            BackendBenchmark.Target(it, model(it).totalBytes, model(it).revision)
+            BackendBenchmark.Target(it, model(it).totalBytes, model(it).revision, it.synthesisCacheKey(statefulFish))
         }
         check(targets.isNotEmpty()) { "Install a model before benchmarking" }
         val job = Job()
@@ -175,10 +204,27 @@ internal class Runtime private constructor(val context: Context) {
                 val id = comparisons.begin(profile, text, targets, threads, settings, job.stopped::get)
                 comparisonId = id
                 val reference = comparisons.audio(id, comparisons.read(id).getString("reference"))
+                val timings = linkedMapOf<String, LongArray>()
+                val graphTiming: (String, Boolean, Long) -> Unit = { graph, load, nanos ->
+                    val counts = timings.getOrPut(graph) { LongArray(3) }
+                    if (load) counts[0] += nanos else {
+                        counts[1] += nanos
+                        counts[2]++
+                    }
+                }
                 val result = BackendBenchmark.run(text, profile.copy(audio = reference), profiles, targets,
-                    comparisons.directory(id), settings, { open(it, threads) }, ::unload, job.stopped::get,
-                    { runCatching { DeviceReading.sample(context) }.getOrNull() },
-                    { target, provider, kind, pass -> comparisons.recordPass(id, target, provider, kind, pass) }) {
+                    comparisons.directory(id), settings, {
+                        timings.clear()
+                        open(it, threads, statefulFish, if (it == BackendId.FISH) graphTiming else null)
+                    }, ::unload, job.stopped::get,
+                    { runCatching { DeviceReading.sample(context) }.getOrNull() }, warmRepetitions,
+                    { target, provider, kind, pass ->
+                        val stages = timings.map { (name, counts) ->
+                            BackendBenchmark.GraphTiming(name, counts[0], counts[1], counts[2])
+                        }
+                        comparisons.recordPass(id, target, provider, kind, pass.copy(graphTimings = stages))
+                        timings.clear()
+                    }) {
                     if (it.running) benchmarkState = it.copy(comparisonId = id)
                 }
                 comparisons.finish(id, result)
@@ -210,8 +256,9 @@ internal class Runtime private constructor(val context: Context) {
     )
 
     private fun cacheFields(
-        selected: BackendId, profile: VoiceProfile, text: String, locale: Locale, speed: Int, settings: GenerationSettings
-    ) = arrayOf(selected.cacheKey, profile.audioHash, profile.transcript, text, locale.toLanguageTag(),
+        selected: BackendId, profile: VoiceProfile, text: String, locale: Locale, speed: Int,
+        settings: GenerationSettings, statefulFish: Boolean
+    ) = arrayOf(selected.synthesisCacheKey(statefulFish), profile.audioHash, profile.transcript, text, locale.toLanguageTag(),
         speed.toString(), settings.toString(), profile.settings.toString())
 
     private fun synthesizePcm(
@@ -229,6 +276,7 @@ internal class Runtime private constructor(val context: Context) {
         require(phrases.isNotEmpty()) { "Enter at least one Japanese phrase" }
         require(phrases.all { it.length <= TextToSpeech.getMaxSpeechInputLength() }) { "A phrase is too long for Android TTS" }
         val selected = backend
+        val stateful = statefulFish(selected)
         val pack = model(selected)
         check(pack.ready) { "Install ${selected.label} first" }
         val profile = requireNotNull(profiles.active()) { "Create and activate a voice profile first" }
@@ -237,15 +285,17 @@ internal class Runtime private constructor(val context: Context) {
             synchronized(this) { owner = job }
             val cancelled = job.inferenceStopped::get
             fun checkActive() {
-                if (cancelled() || selected != backend) throw CancellationException("Navigation preparation stopped")
+                if (cancelled() || selected != backend || stateful != statefulFish(selected)) {
+                    throw CancellationException("Navigation preparation stopped")
+                }
             }
             try {
                 checkActive()
                 navigationCache.trim(PREPARED_LIMIT)
-                val model by lazy { open(selected) }
+                val model by lazy { open(selected, statefulFish = stateful) }
                 val voice by lazy { model.prepare(profile, profiles, cancelled) }
                 val paths = phrases.map { phrase ->
-                    val fields = cacheFields(selected, profile, phrase, Locale.JAPAN, speed, settings)
+                    val fields = cacheFields(selected, profile, phrase, Locale.JAPAN, speed, settings, stateful)
                     navigationCache.path(profile.id, pack.revision, *fields)
                 }
                 for ((i, phrase) in phrases.withIndex()) {
@@ -293,6 +343,7 @@ internal class Runtime private constructor(val context: Context) {
         warming.getAndSet(null)?.let(::cancel)
         cancelBenchmark()
         val selected = backend
+        val stateful = statefulFish(selected)
         require(supports(locale, selected)) { "${selected.label} does not support ${locale.displayLanguage}" }
         val start = SystemClock.elapsedRealtime()
         val target = prefs.fallback.takeIf { fallbackAllowed && it.isNotEmpty() }
@@ -309,9 +360,10 @@ internal class Runtime private constructor(val context: Context) {
                 val profile = if (id == null) profiles.active() else profiles.list().firstOrNull { it.id == id }
                 requireNotNull(profile) { "Create and activate a voice profile first" }
                 check(backend == selected) { "The AI engine changed before this request started" }
+                check(stateful == statefulFish(selected)) { "The Fish decoder changed before this request started" }
                 check(model(selected).ready) { "The voice model is missing or incomplete" }
                 val settings = overrideSettings ?: settingsFor(profile)
-                val fields = cacheFields(selected, profile, text, locale, speed, settings)
+                val fields = cacheFields(selected, profile, text, locale, speed, settings, stateful)
                 val path = cache.path(profile.id, *fields)
                 val prepared = navigationCache.path(profile.id, model(selected).revision, *fields)
                 val limit = prefs.cacheMb * 1048576L
@@ -319,7 +371,7 @@ internal class Runtime private constructor(val context: Context) {
                 if (navigationCache.replay(prepared, emit)) push(Event.End("Prepared navigation"))
                 else if (limit > 0 && cache.replay(path, emit)) push(Event.End("Audio cache"))
                 else {
-                    val model = open(selected)
+                    val model = open(selected, statefulFish = stateful)
                     val cancelled = { job.inferenceStopped.get() }
                     if (cancelled()) throw CancellationException()
                     val reference = model.prepare(profile, profiles, cancelled)

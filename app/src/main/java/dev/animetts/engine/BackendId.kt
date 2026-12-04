@@ -16,5 +16,8 @@ enum class BackendId(
     POCKET_MIXED("Pocket Japanese Q8 + BF16 codec (experimental)", 24000, "pocket-ja-q8-bf16-91b310e-raw24k-v2",
         "model-pocket-mixed.json", "models-pocket-mixed", "pocket-mixed"),
     QWEN("Qwen3-TTS 0.6B (experimental)", 24000, "qwen3-tts-9e8a80c-raw24k-v1",
-        "model-qwen.json", "models-qwen", "qwen")
+        "model-qwen.json", "models-qwen", "qwen");
+
+    internal fun synthesisCacheKey(statefulFish: Boolean): String =
+        if (this == FISH && statefulFish) "$cacheKey-stateful-dac-v1" else cacheKey
 }

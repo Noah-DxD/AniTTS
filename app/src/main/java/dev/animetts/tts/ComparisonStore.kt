@@ -29,7 +29,8 @@ internal class ComparisonStore(private val root: File) {
             "pronunciation" to "Japanese pronunciation", "expression" to "Emotional expression"
         )
         private val referenceName = Regex("reference[.][a-z0-9]{1,10}")
-        private val wavName = Regex("[a-z0-9_]+-(cold|warm)[.]wav")
+        private val passName = Regex("cold|warm(?:-[23])?")
+        private val wavName = Regex("[a-z0-9_]+-(${passName.pattern})[.]wav")
     }
 
     fun directory(id: String): File {
@@ -59,7 +60,7 @@ internal class ComparisonStore(private val root: File) {
             check(hash.equals(profile.audioHash, true)) { "Reference recording changed before comparison" }
             val configurations = JSONArray()
             for (t in targets) configurations.put(JSONObject().put("engine", t.id.name)
-                .put("label", t.id.label).put("modelRevision", t.revision).put("cacheKey", t.id.cacheKey)
+                .put("label", t.id.label).put("modelRevision", t.revision).put("cacheKey", t.cacheKey)
                 .put("sampleRate", t.id.sampleRate).put("modelBytes", t.modelBytes)
                 .put("sampling", if (t.id == dev.animetts.engine.BackendId.FISH) "requestedTemperatureAndTopP" else "nativeDefaults"))
             val manifest = JSONObject().put("schemaVersion", 1).put("id", id)
@@ -99,7 +100,7 @@ internal class ComparisonStore(private val root: File) {
 
     @Synchronized fun recordPass(id: String, target: BackendBenchmark.Target, provider: String,
                                  kind: String, pass: BackendBenchmark.Pass) {
-        require(kind == "cold" || kind == "warm")
+        require(passName.matches(kind))
         require(pass.output == audio(id, target.id.name.lowercase(Locale.ROOT) + "-$kind.wav"))
         val m = read(id)
         val row = JSONObject().put("engine", target.id.name).put("provider", provider).put("pass", kind)
@@ -109,6 +110,11 @@ internal class ComparisonStore(private val root: File) {
             .put("preparationMs", pass.preparationMs).put("synthesisMs", pass.synthesisMs)
             .put("modelLoadMs", pass.modelLoadMs).put("referenceConditioningMs", pass.referenceConditioningMs)
             .put("pcmCallbacks", pass.pcmCallbacks).put("maxPlaybackGapMs", pass.maxPlaybackGapMs)
+            .put("graphTimings", JSONArray().apply {
+                for (timing in pass.graphTimings) put(JSONObject().put("graph", timing.graph)
+                    .put("loadMs", timing.loadNanos / 1_000_000.0).put("runMs", timing.runNanos / 1_000_000.0)
+                    .put("calls", timing.calls))
+            })
             .put("durationSeconds", pass.durationSeconds).put("realTimeFactor", pass.realTimeFactor)
             .put("peakPssKiB", pass.peakPssKiB)
             .put("deviceBefore", pass.deviceBefore?.json() ?: JSONObject.NULL)

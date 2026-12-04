@@ -7,6 +7,7 @@ class Preferences(context: Context) {
     val threads get() = data.getInt("threads", 4).coerceIn(1, 8)
     val cacheMb get() = data.getInt("cacheMb", 64).coerceIn(0, 1024)
     val preload get() = data.getBoolean("preload", false)
+    val statefulFish get() = data.getBoolean("statefulFish", false)
     val logging get() = data.getBoolean("logging", false)
     val fallback get() = data.getString("fallback", "") ?: ""
     val thresholdMs get() = data.getInt("thresholdMs", 2000).coerceIn(250, 30000)

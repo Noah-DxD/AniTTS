@@ -1,5 +1,6 @@
 package dev.animetts.tts
 
+import dev.animetts.engine.BackendId
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -79,5 +80,14 @@ class PlaybackTest {
         assertFalse(reopened.contains(otherDirection))
         reopened.forget("voice")
         assertFalse(reopened.contains(original))
+    }
+
+    @Test fun statefulFishKeepsExistingEngineCacheIdentities() {
+        val fish = BackendId.FISH
+        assertEquals(fish.cacheKey, fish.synthesisCacheKey(false))
+        assertNotEquals(fish.cacheKey, fish.synthesisCacheKey(true))
+        for (engine in BackendId.entries.filter { it != fish }) {
+            assertEquals(engine.cacheKey, engine.synthesisCacheKey(true))
+        }
     }
 }

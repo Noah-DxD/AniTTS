@@ -687,6 +687,20 @@ class MainActivity : Activity() {
         }
         if (benchmarkRunning) handler.postDelayed(updateBenchmark, 500)
         label(compute, rt.provider)
+        if (rt.backend == BackendId.FISH) {
+            button(compute, if (options.statefulFish) "Fish decoder · Stateful (experimental)" else "Fish decoder · Original",
+                !busy && !benchmarkRunning) {
+                AlertDialog.Builder(this).setTitle("Fish decoder")
+                    .setSingleChoiceItems(arrayOf("Original CPU decoder", "Stateful CPU decoder (experimental)"),
+                        if (options.statefulFish) 1 else 0) { dialog, index ->
+                        dialog.dismiss()
+                        if (options.statefulFish != (index == 1)) {
+                            preview.stop()
+                            background("Switching Fish decoder…", { rt.selectFishDecoder(index == 1) })
+                        }
+                    }.setNegativeButton("Cancel", null).show()
+            }
+        }
         slider(compute, "CPU threads", options.threads, 1, 8) { options.data.edit().putInt("threads", it).apply() }
         toggle(compute, "Preload model on service start", options.preload) {
             options.data.edit().putBoolean("preload", it).apply()
