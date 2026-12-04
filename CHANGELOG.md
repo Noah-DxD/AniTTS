@@ -2,6 +2,25 @@
 
 This history records public releases and earlier development milestones.
 
+## [0.7.0] - 2026-12-04
+
+### Added
+
+- Experimental stateful Fish S1-mini CPU decoder with persistent attention, causal convolution and overlap state. It uses the installed model and existing reference conditioning, with separate generated-audio and prepared-phrase cache entries. The original decoder is the default.
+- Per-graph Fish timings in saved comparisons and repeated warm passes in the Android benchmark harness.
+
+### Verified
+
+- The five default model-pack configurations reproduced all ten cold and warm Galaxy v0.6 WAVs byte for byte.
+- On the matched Galaxy navigation benchmark, the stateful decoder reduced warm synthesis from 40.385 to 34.809 s. Warm first PCM increased from 3.405 to 3.649 s. Real short and long acoustic-code replays matched the original decoder within one PCM16 count.
+- The ARM64 APK retained the previous release certificate and passed ZIP and ELF alignment checks.
+
+### Research
+
+- Verified strict Hexagon V79 placement for three connected vocoder regions and a statically quantized transformer projection. The tested regions ran slower than CPU. The largest region showed substantial waveform drift. App inference remains on CPU.
+
+[v0.7 measurements and reproduction](docs/V0.7-FISH-ACCELERATION.md)
+
 ## [0.6.0] - 2026-12-03
 
 ### Added
@@ -89,6 +108,7 @@ This history records public releases and earlier development milestones.
 - Established the Fish S1-mini INT8 CPU baseline with a standalone ARM64 build, local voice conditioning and Android system TTS.
 - Set up the model and profile storage layout used by later builds. [Fish inference](docs/INFERENCE.md)
 
+[0.7.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.4.0

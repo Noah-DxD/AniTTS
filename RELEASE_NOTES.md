@@ -1,35 +1,34 @@
-# AniTTS v0.6.0
+# AniTTS v0.7.0
 
-AniTTS adds offline preparation for Japanese navigation phrases and a selectable Pocket TTS pack with a Q8 backbone and BF16 codec. Fish S1-mini remains the default. Pocket Q8 retains progressive playback, and the five app engines use CPU inference.
+AniTTS adds an optional stateful CPU decoder for Fish Audio S1-mini. It decodes newly generated acoustic frames while carrying attention, convolution and overlap state forward. Fish S1-mini and its original CPU decoder remain the defaults. All five model packs remain selectable.
 
 ## In this release
 
-- **Prepared navigation audio.** In **Settings → Prepare navigation phrases**, enter one exact Japanese instruction per line and choose the speech speed. Matching Android TTS requests replay locally stored PCM with the active engine and voice. The cache matches full text, voice, model revision, language and synthesis settings. Changed instructions use normal synthesis. Live requests take priority over background preparation.
-- **Experimental Pocket Q8 + BF16 codec.** This separate 162 MB pack uses the existing pinned Q8 backbone and BF16 codec files. It has its own reference conditioning and cache identity. It buffers each utterance in full because progressive testing produced multi-second gaps.
-- **Saved comparisons** include the mixed pack, its own audio and measurements, and the original reference recording. [Setup and comparison guide](https://github.com/Noah-DxD/AniTTS/blob/v0.6.0/README.md)
+- **Stateful Fish decoding.** Select Fish and choose **Settings → AI engine → Fish decoder → Stateful CPU decoder (experimental)**. The decoder uses your installed Fish model and existing reference conditioning. It keeps generated-audio and prepared-phrase caches separate for each decoder. Select **Original CPU decoder** to switch back.
+- **Fish comparison diagnostics.** Saved comparison manifests include execution stages, PCM callback counts and estimated playback deficits alongside timing and memory. Comparison exports are stored locally and can include private audio.
 
-## Galaxy S25 Ultra results
+## Galaxy S25 Ultra verification
 
-These are matched Japanese navigation results from the app. Time to first PCM measures delivery to the callback. RTF is synthesis time divided by PCM duration.
+The matched 320 m Japanese navigation instruction used the same reference, seed and eight CPU threads in both modes. Warm results are medians of three runs.
 
-| Backend | Warm first PCM | Warm synthesis | Warm RTF |
-| --- | ---: | ---: | ---: |
-| Fish S1-mini INT8 | 4.184 s | 43.745 s | 10.24 |
-| Pocket Japanese Q8 | 230 ms | 3.853 s | 0.76 |
-| Pocket Japanese BF16 | 9.521 s | 9.523 s | 1.92 |
-| Pocket Q8 + BF16 codec | 4.046 s | 4.048 s | 0.82 |
-| Qwen3-TTS 0.6B GGUF | 3.445 s | 33.420 s | 7.46 |
+| Measurement | Original CPU | Stateful CPU |
+| --- | ---: | ---: |
+| Warm first PCM | 3.405 s | 3.649 s |
+| Warm synthesis | 40.385 s | 34.809 s |
+| Warm real-time factor | 9.45 | 8.15 |
+| DAC graph time | 11.948 s | 7.155 s |
+| Peak sampled PSS | 3.12 GiB | 2.84 GiB |
 
-The mixed pack scored 0.7682 speaker cosine, versus 0.7052 for Q8 and 0.7786 for full BF16. All three Pocket runs recovered the distance and turn in the Japanese ASR check. The eight existing-engine WAVs reproduced their v0.5 counterparts byte for byte. A prepared Fish phrase reached first PCM in 9 ms and 3 ms on repeated airplane-mode Android TTS requests. A changed distance used normal Fish inference. [Measurements, methods and limitations](https://github.com/Noah-DxD/AniTTS/blob/v0.6.0/docs/V0.6-HARDWARE-ACCELERATION.md)
+The stateful decoder cut median end-to-end generation by 13.8%. It took longer to produce the first PCM block, and both configurations can exhaust their playback buffer while generating more audio. All ten cold and warm WAVs from the five default configurations matched the v0.6 regression recordings byte for byte. Original and stateful Fish WAVs in the matched benchmark differed by at most one PCM16 count and gave the same Japanese ASR readback. A separate 189-frame device replay verified parity across the attention window rollover. [Methods, timings and limitations](https://github.com/Noah-DxD/AniTTS/blob/v0.7.0/docs/V0.7-FISH-ACCELERATION.md)
+
+For one longer Japanese instruction with place names, warm synthesis fell from 115.030 to 79.316 s and DAC graph time fell from 40.171 to 14.549 s. The two waveforms matched within one PCM16 count. Both Japanese ASR readbacks had wording discrepancies.
+
+Both Fish modes completed consecutive Android system TTS requests in airplane mode on recheck. The first stateful test had one follow-up timeout after partial PCM. The same sentence completed on recheck. Fish pronunciation and sustained playback still vary with the text and reference.
 
 ## Standalone hardware research
 
-- **Irodori Q8 on Adreno Vulkan.** The default configuration crashed. Disabling FP16 and graph fusion yielded one finite request with first PCM at 5.742 s. The Japanese ASR readback did not recover the navigation distance and turn. [Irodori report](https://github.com/Noah-DxD/AniTTS/blob/v0.6.0/docs/IRODORI-V06.md)
-- **Qualcomm Hexagon HTP.** Strict placement traces verified execution of the fixed Irodori decoder and one Fish convolution stage. The Fish stage took 14.11–15.14 ms warm on HTP versus 23.04–27.26 ms on CPU. The Irodori decoder ran slower on HTP. QNN GPU session creation failed on the tested convolution layouts. [Placement and component timings](https://github.com/Noah-DxD/AniTTS/blob/v0.6.0/experiments/qnn/README.md)
-- **Stateful Fish decoder.** Combined attention and vocoder state reduced desktop decoder time from 8.894 to 4.981 s on real Japanese speech. The PCM matched within one count and the first block took longer. Fish uses the existing decoder in the app. [Stateful decoder report](https://github.com/Noah-DxD/AniTTS/blob/v0.6.0/docs/FISH-STATEFUL-OPTIMIZATION.md)
+Strict QNN placement traces and QAIRT hardware profiles verified Hexagon V79 execution of three connected vocoder regions and a statically quantized transformer projection. The tested regions were slower than ORT CPU. The largest region had substantial waveform drift, and the original dynamic projection could not run with CPU fallback disabled. App inference stays on CPU. [Component results and reproduction](https://github.com/Noah-DxD/AniTTS/blob/v0.7.0/docs/FISH-HTP-REGIONS.md)
 
 ## Install or update
 
-Download `AniTTS-v0.6.0-arm64-v8a.apk` and `SHA256SUMS.txt`. Verify the SHA-256 checksum, then open the APK or run `adb install -r AniTTS-v0.6.0-arm64-v8a.apk`. This release uses the same signing certificate as v0.5.0. Use an ARM64 device running Android 10 or later. Open **Anime Voice → Models** to download or import a pack separately. [Installation guide](https://github.com/Noah-DxD/AniTTS/blob/v0.6.0/README.md#install-the-app-and-a-model) · [Model terms](https://github.com/Noah-DxD/AniTTS/blob/v0.6.0/THIRD_PARTY_NOTICES.md) · [Changelog](https://github.com/Noah-DxD/AniTTS/blob/v0.6.0/CHANGELOG.md)
-
-Q8 gave the shortest dynamic startup in the matched test. Prepared phrases can preserve the voice of a slower engine for exact requests. Expect audible startup and pronunciation to vary with the client, reference and wording.
+Download `AniTTS-v0.7.0-arm64-v8a.apk` and `SHA256SUMS.txt`. Verify the SHA-256 checksum, then open the APK or run `adb install -r AniTTS-v0.7.0-arm64-v8a.apk`. This release uses the same signing certificate as v0.6.0 and requires an ARM64 device running Android 10 or later. Model packs are installed separately. [Installation and setup](https://github.com/Noah-DxD/AniTTS/blob/v0.7.0/README.md#install-the-app-and-a-model) · [Model terms](https://github.com/Noah-DxD/AniTTS/blob/v0.7.0/THIRD_PARTY_NOTICES.md) · [Changelog](https://github.com/Noah-DxD/AniTTS/blob/v0.7.0/CHANGELOG.md)
