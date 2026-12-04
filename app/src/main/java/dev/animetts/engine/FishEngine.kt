@@ -11,7 +11,6 @@ import java.nio.FloatBuffer
 import java.nio.LongBuffer
 import java.util.Random
 import java.util.concurrent.CancellationException
-import kotlin.math.roundToInt
 
 /**
  * S1-mini single-stream CPU engine. The caller may cancel from another thread.
@@ -21,6 +20,7 @@ class FishEngine(
     private val modelDir: File,
     private val threads: Int,
     private val spinMicros: Int = 0,
+    private val statefulDecoderDir: File? = null,
     private val graphTiming: ((graph: String, sessionLoad: Boolean, elapsedNanos: Long) -> Unit)? = null
 ) : Closeable {
     private val environment = OrtEnvironment.getEnvironment()
@@ -31,6 +31,9 @@ class FishEngine(
     private var closed = false
     private var lastVoice: LongArray? = null
     private var cachedVoice: OrtSession.Result? = null
+    private val statefulDac = statefulDecoderDir?.let {
+        FishStatefulDac(environment, ::session, ::run, ::checkCancelled, graphTiming)
+    }
 
     private fun createSession(name: String): OrtSession {
         check(!closed) { "Engine is closed" }
@@ -45,7 +48,11 @@ class FishEngine(
             options.setMemoryPatternOptimization(false)
             options.setCPUArenaAllocator(false)
             val started = if (graphTiming != null) System.nanoTime() else 0L
-            environment.createSession(File(modelDir, "$name.onnx").absolutePath, options).also {
+            val dir = when (name) {
+                FishStatefulDac.ATTENTION, FishStatefulDac.VOCODER -> requireNotNull(statefulDecoderDir)
+                else -> modelDir
+            }
+            environment.createSession(File(dir, "$name.onnx").absolutePath, options).also {
                 graphTiming?.invoke(name, true, System.nanoTime() - started)
             }
         }
@@ -55,10 +62,12 @@ class FishEngine(
 
     @Synchronized
     fun preload(cancelled: () -> Boolean = { false }) {
-        listOf("slow_prefill", "slow_decode", "fast_prefill", "fast_decode", "dac_decoder").forEach {
+        listOf("slow_prefill", "slow_decode", "fast_prefill", "fast_decode").forEach {
             checkCancelled(cancelled)
             session(it)
         }
+        checkCancelled(cancelled)
+        if (statefulDac != null) statefulDac.preload(cancelled) else session("dac_decoder")
     }
 
     fun cancel() {
@@ -73,7 +82,8 @@ class FishEngine(
         name: String,
         session: OrtSession,
         inputs: Map<String, OnnxTensor>,
-        cancelled: () -> Boolean
+        cancelled: () -> Boolean,
+        pinnedOutputs: Map<String, OnnxTensor> = emptyMap()
     ): OrtSession.Result = OrtSession.RunOptions().use { options ->
         synchronized(cancellationLock) {
             checkCancelled(cancelled)
@@ -81,7 +91,8 @@ class FishEngine(
         }
         val started = if (graphTiming != null) System.nanoTime() else 0L
         try {
-            session.run(inputs, options)
+            if (pinnedOutputs.isEmpty()) session.run(inputs, options)
+            else session.run(inputs, session.outputNames - pinnedOutputs.keys, pinnedOutputs, options)
         } finally {
             synchronized(cancellationLock) { active = null }
             graphTiming?.invoke(name, false, System.nanoTime() - started)
@@ -96,9 +107,11 @@ class FishEngine(
         return OnnxTensor.createTensor(environment, empty, longArrayOf(1, 8, 0, width))
     }
 
-    private fun prefill(tokens: LongArray, past: OnnxTensor, cancelled: () -> Boolean): OrtSession.Result {
+    private fun prefill(
+        tokens: LongArray, past: OnnxTensor, cancelled: () -> Boolean, phase: String
+    ): OrtSession.Result = profileFish(graphTiming, phase) {
         val length = tokens.size / (BOOKS + 1)
-        return longTensor(tokens, 1, BOOKS + 1L, length.toLong()).use { input ->
+        longTensor(tokens, 1, BOOKS + 1L, length.toLong()).use { input ->
             ar("slow_prefill", input, LongArray(length) { it.toLong() }, null, past, cancelled)
         }
     }
@@ -120,7 +133,7 @@ class FishEngine(
         val prefix = referencePrefix(tokenizer, references)
         selectVoice(prefix)
         if (cachedVoice == null && prefix.size / (BOOKS + 1) <= MAX_CACHED_PREFIX) {
-            emptyCache(128).use { past -> cachedVoice = prefill(prefix, past, cancelled) }
+            emptyCache(128).use { past -> cachedVoice = prefill(prefix, past, cancelled, "reference_prefill_total") }
         }
     }
 
@@ -128,18 +141,20 @@ class FishEngine(
     fun encode(samples: FloatArray, cancelled: () -> Boolean = { false }): Array<IntArray> {
         require(samples.isNotEmpty()) { "Empty reference recording" }
         checkCancelled(cancelled)
-        // Owned only during reference creation. Drop encoder weights and large workspaces
-        // before loading the autoregressive model for navigation.
-        createSession("dac_encoder").use { encoder ->
-            OnnxTensor.createTensor(environment, FloatBuffer.wrap(samples), longArrayOf(1, 1, samples.size.toLong())).use { audio ->
-                run("dac_encoder", encoder, mapOf("audio" to audio), cancelled).use { result ->
-                    checkCancelled(cancelled)
-                    val indices = result.tensor("indices")
-                    val frames = result.tensor("indices_lens").longBuffer.get(0).toInt()
-                    val shape = indices.info.shape
-                    require(shape.size == 3 && shape[1] == BOOKS.toLong() && frames in 1..shape[2].toInt())
-                    val codes = indices.longBuffer
-                    return Array(BOOKS) { b -> IntArray(frames) { t -> codes[b * shape[2].toInt() + t].toInt() } }
+        return profileFish(graphTiming, "reference_encode_total") {
+            // Owned only during reference creation. Drop encoder weights and large workspaces
+            // before loading the autoregressive model for navigation.
+            createSession("dac_encoder").use { encoder ->
+                OnnxTensor.createTensor(environment, FloatBuffer.wrap(samples), longArrayOf(1, 1, samples.size.toLong())).use { audio ->
+                    run("dac_encoder", encoder, mapOf("audio" to audio), cancelled).use { result ->
+                        checkCancelled(cancelled)
+                        val indices = result.tensor("indices")
+                        val frames = result.tensor("indices_lens").longBuffer.get(0).toInt()
+                        val shape = indices.info.shape
+                        require(shape.size == 3 && shape[1] == BOOKS.toLong() && frames in 1..shape[2].toInt())
+                        val codes = indices.longBuffer
+                        Array(BOOKS) { b -> IntArray(frames) { t -> codes[b * shape[2].toInt() + t].toInt() } }
+                    }
                 }
             }
         }
@@ -176,6 +191,7 @@ class FishEngine(
         require(length < CONTEXT - 1)
         val frames = ArrayList<LongArray>()
         val past = emptyCache(128)
+        val stream = statefulDac?.Stream()
         var slow: OrtSession.Result? = null
         try {
             // S1's prefill only accepts empty KV inputs. For a short target we can append
@@ -184,50 +200,93 @@ class FishEngine(
             // target text: dynamic quantization can depend on the complete prefill input.
             val usePrefix = recurring && prefixLength in 1..MAX_CACHED_PREFIX && ids.size in 1..MAX_CACHED_TARGET
             if (usePrefix) {
-                if (cachedVoice == null) cachedVoice = prefill(prefix, past, cancelled)
-                for ((index, id) in ids.withIndex()) {
-                    val row = LongArray(BOOKS + 1)
-                    row[0] = id.toLong()
-                    val previous = slow
-                    longTensor(row, 1, BOOKS + 1L, 1).use { input ->
-                        slow = ar("slow_decode", input, longArrayOf((prefixLength + index).toLong()), previous ?: cachedVoice, past, cancelled)
+                if (cachedVoice == null) cachedVoice = prefill(prefix, past, cancelled, "reference_prefill_total")
+                profileFish(graphTiming, "cached_target_append_total") {
+                    for ((index, id) in ids.withIndex()) {
+                        val row = LongArray(BOOKS + 1)
+                        row[0] = id.toLong()
+                        val previous = slow
+                        longTensor(row, 1, BOOKS + 1L, 1).use { input ->
+                            slow = ar("slow_decode", input, longArrayOf((prefixLength + index).toLong()), previous ?: cachedVoice, past, cancelled)
+                        }
+                        previous?.close()
                     }
-                    previous?.close()
                 }
             } else {
-                slow = prefill(appendTarget(prefix, ids), past, cancelled)
+                slow = prefill(appendTarget(prefix, ids), past, cancelled, "reference_target_prefill_total")
             }
             var emitted = 0
+            var generated = 0
+            fun emit() {
+                if (stream == null) decode(frames, emitted, cancelled, pcm)
+                else {
+                    stream.decode(frames, cancelled, pcm)
+                    frames.clear()
+                }
+                emitted = generated
+            }
             val firstBlock = if (usePrefix) 4 else 8
             var nextEmission = firstBlock
-            while (length + frames.size < CONTEXT) {
+            while (length + generated < CONTEXT) {
                 checkCancelled(cancelled)
                 val state = checkNotNull(slow)
                 val semantic = sampler.sample(
                     state.tensor("linear_140").floatBuffer, tokenizer.semanticStart, 4096, 0, tokenizer.end
                 )
                 if (semantic == tokenizer.end) {
-                    check(frames.isNotEmpty()) { "The model returned an empty utterance" }
-                    if (emitted < frames.size) decode(frames, emitted, cancelled, pcm)
+                    check(generated > 0) { "The model returned an empty utterance" }
+                    if (emitted < generated) emit()
                     return
                 }
-                val frame = residuals(state.tensor("slice_58"), semantic, sampler, cancelled)
+                val frame = profileFish(graphTiming, "acoustic_residuals_total") {
+                    residuals(state.tensor("slice_58"), semantic, sampler, cancelled)
+                }
                 frames.add(frame)
+                generated++
                 sampler.remember(frame)
-                if (frames.size == nextEmission) {
-                    decode(frames, emitted, cancelled, pcm)
-                    emitted = frames.size
+                if (generated == nextEmission) {
+                    emit()
                     nextEmission += if (emitted == firstBlock) 20 else 40
                 }
                 longTensor(frame, 1, BOOKS + 1L, 1).use { input ->
-                    slow = ar("slow_decode", input, longArrayOf((length + frames.lastIndex).toLong()), state, past, cancelled)
+                    slow = ar("slow_decode", input, longArrayOf((length + generated - 1).toLong()), state, past, cancelled)
                 }
                 state.close()
             }
             error("The model reached its context limit before ending the utterance")
         } finally {
+            stream?.close()
             slow?.close()
             past.close()
+        }
+    }
+
+    /** Feed identical acoustic-code fixtures through either configured decoder. */
+    @Synchronized
+    fun decodeAcousticCodes(
+        codes: Array<IntArray>, chunkSizes: IntArray, cancelled: () -> Boolean = { false }, pcm: (ShortArray) -> Unit
+    ) {
+        val frameCount = codes.firstOrNull()?.size ?: 0
+        require(codes.size == BOOKS && frameCount in 1..CONTEXT && codes.all { it.size == frameCount })
+        require(chunkSizes.isNotEmpty() && chunkSizes.all { it in 1..frameCount } &&
+            chunkSizes.sumOf(Int::toLong) == frameCount.toLong())
+        codes.forEachIndexed { index, book ->
+            require(book.all { it in 0 until (if (index == 0) 4096 else 1024) })
+        }
+        val frames = List(frameCount) { index ->
+            LongArray(BOOKS + 1) { book -> if (book == 0) 0 else codes[book - 1][index].toLong() }
+        }
+        val stream = statefulDac?.Stream()
+        try {
+            var start = 0
+            for (count in chunkSizes) {
+                val end = start + count
+                if (stream == null) decode(frames.subList(0, end), start, cancelled, pcm)
+                else stream.decode(frames.subList(start, end), cancelled, pcm)
+                start = end
+            }
+        } finally {
+            stream?.close()
         }
     }
 
@@ -261,12 +320,14 @@ class FishEngine(
     ): OrtSession.Result {
         checkCancelled(cancelled)
         val graph = session(name)
+        val started = if (graphTiming == null) 0L else System.nanoTime()
         return longTensor(positions, positions.size.toLong()).use { position ->
             val inputs = hashMapOf("in_0" to input, "in_1" to position)
             for (i in 0 until if (name.startsWith("slow")) 56 else 8) {
                 val outputName = if (i == 0) "cat" else "cat_$i"
                 inputs["in_${i + 2}"] = previous?.tensor(outputName) ?: empty
             }
+            graphTiming?.invoke("ar_input_setup_total", false, System.nanoTime() - started)
             run(name, graph, inputs, cancelled)
         }
     }
@@ -276,25 +337,27 @@ class FishEngine(
         // The export has no decoder-state inputs. Re-decode the causal prefix, emit only its
         // new suffix. Sentence segmentation bounds the typical size of a navigation prefix.
         val count = frames.size
-        val indices = LongArray(BOOKS * count) { i -> frames[i % count][1 + i / count] }
-        longTensor(indices, 1, BOOKS.toLong(), count.toLong()).use { tensor ->
+        val input = profileFish(graphTiming, "dac_tensor_setup_total") {
+            val indices = LongArray(BOOKS * count) { i -> frames[i % count][1 + i / count] }
+            longTensor(indices, 1, BOOKS.toLong(), count.toLong())
+        }
+        input.use { tensor ->
             run("dac_decoder", session("dac_decoder"), mapOf("indices" to tensor), cancelled).use { result ->
-                val wave = result.tensor("tanh").floatBuffer
-                check(wave.remaining() == count * SAMPLES_PER_FRAME) { "Unexpected DAC sample count" }
-                wave.position(emitted * SAMPLES_PER_FRAME)
-                val block = ShortArray(wave.remaining()) {
-                    val value = wave.get()
-                    check(value.isFinite()) { "DAC returned a non-finite sample" }
-                    (value.coerceIn(-1f, 1f) * 32767f).roundToInt().toShort()
+                val block = profileFish(graphTiming, "dac_pcm_convert_total") {
+                    val wave = result.tensor("tanh").floatBuffer
+                    check(wave.remaining() == count * SAMPLES_PER_FRAME) { "Unexpected DAC sample count" }
+                    wave.position(emitted * SAMPLES_PER_FRAME)
+                    pcm16Block(wave)
                 }
                 checkCancelled(cancelled)
-                pcm(block)
+                profileFish(graphTiming, "pcm_delivery_total") { pcm(block) }
             }
         }
     }
 
     @Synchronized
     override fun close() {
+        statefulDac?.close()
         sessions.values.forEach { it.close() }
         sessions.clear()
         cachedVoice?.close()
@@ -309,8 +372,6 @@ class FishEngine(
         private const val MAX_CACHED_TARGET = 8
     }
 }
-
-private fun OrtSession.Result.tensor(name: String): OnnxTensor = get(name).get() as OnnxTensor
 
 /** Split long input at existing boundaries, preserving every character and surrogate pair. */
 internal fun splitText(text: String): List<String> {

@@ -35,3 +35,5 @@ export ADSP_LIBRARY_PATH="$PWD/lib"
 ```
 
 The `.f32` outputs are binary little-endian float tensors. Confirm that placement traces contain the expected provider before comparing latency and output. GPU and NPU performance depends on this graph, backend, firmware and software version.
+
+The v0.7 extension accepts a directory of named FP32 inputs and a repeat count. It measures connected Fish decoder regions using nonzero real state. [Connected region measurements](../../docs/FISH-HTP-REGIONS.md)

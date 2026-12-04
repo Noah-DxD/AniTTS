@@ -6,8 +6,12 @@ import dev.animetts.storage.ProfileStore
 import dev.animetts.storage.VoiceProfile
 import java.io.File
 
-internal fun createBackend(id: BackendId, model: ModelManager, threads: Int): InferenceBackend = when (id) {
-    BackendId.FISH -> FishBackend(model.modelDir, threads)
+internal fun createBackend(
+    id: BackendId, model: ModelManager, threads: Int, statefulFish: Boolean = false,
+    graphTiming: ((String, Boolean, Long) -> Unit)? = null
+): InferenceBackend = when (id) {
+    BackendId.FISH -> FishBackend(model.modelDir, threads,
+        if (statefulFish) model.prepareStatefulFishDecoder() else null, graphTiming)
     BackendId.POCKET -> GgufBackend(id, model, threads, "pocket-tts-ja-q8_0.gguf", "codec-q8_0-lm-q8_0.gguf")
     BackendId.POCKET_BF16 -> GgufBackend(id, model, threads, "pocket-tts-ja-bf16.gguf", "codec-bf16.gguf")
     BackendId.POCKET_MIXED -> GgufBackend(id, model, threads, "pocket-tts-ja-q8_0.gguf", "codec-bf16.gguf")
@@ -16,10 +20,13 @@ internal fun createBackend(id: BackendId, model: ModelManager, threads: Int): In
 
 private data class FishVoice(val reference: Reference) : VoiceCondition
 
-private class FishBackend(dir: File, threads: Int) : InferenceBackend {
+private class FishBackend(
+    dir: File, threads: Int, statefulDecoder: File?, graphTiming: ((String, Boolean, Long) -> Unit)?
+) : InferenceBackend {
     override val id = BackendId.FISH
-    override val provider = "ONNX Runtime CPU · $threads threads"
-    private val engine = FishEngine(dir, threads)
+    override val provider = "ONNX Runtime CPU · $threads threads" +
+        if (statefulDecoder != null) " · Stateful DAC" else ""
+    private val engine = FishEngine(dir, threads, statefulDecoderDir = statefulDecoder, graphTiming = graphTiming)
 
     override fun preload(cancelled: () -> Boolean) = engine.preload(cancelled)
     override fun prepare(profile: VoiceProfile, store: ProfileStore, cancelled: () -> Boolean): VoiceCondition =

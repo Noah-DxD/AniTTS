@@ -7,6 +7,7 @@ import android.net.Uri
 import android.util.Log
 import dev.animetts.benchmark.runMatrix
 import dev.animetts.engine.BackendId
+import dev.animetts.engine.FishEngine
 import dev.animetts.storage.ModelManager
 import dev.animetts.storage.ProfileStore
 import dev.animetts.storage.ReferenceAudio
@@ -15,6 +16,7 @@ import dev.animetts.tts.Job
 import dev.animetts.tts.BackendBenchmark
 import dev.animetts.tts.Runtime
 import java.io.File
+import java.io.DataInputStream
 import java.util.Locale
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CountDownLatch
@@ -87,6 +89,74 @@ class MatrixInstrumentation : Instrumentation() {
                     check(rt.backend == id)
                     result.putString("previous_backend", previous.name)
                     result.putString("backend", id.name)
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+                "configure-fish-decoder" -> {
+                    val rt = Runtime.get(targetContext)
+                    val mode = arguments.getString("decoder", "original")
+                    require(mode == "original" || mode == "stateful")
+                    val previous = rt.prefs.statefulFish
+                    rt.selectFishDecoder(mode == "stateful")
+                    check(rt.prefs.statefulFish == (mode == "stateful"))
+                    result.putString("previous_decoder", if (previous) "stateful" else "original")
+                    result.putString("decoder", mode)
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+                "fish-code-parity" -> {
+                    val fixture = requireNotNull(arguments.getString("fixture"))
+                    require(fixture.matches(Regex("[a-zA-Z0-9_-]+")))
+                    val source = File(input, "$fixture.codes")
+                    val frameCount = (source.length() / (10 * 8)).toInt()
+                    require(frameCount in 1..4096 && source.length() == frameCount.toLong() * 10 * 8)
+                    val codes = DataInputStream(source.inputStream().buffered()).use { stream ->
+                        Array(10) { IntArray(frameCount) { stream.readLong().toInt() } }
+                    }
+                    val requestedChunks = requireNotNull(arguments.getString("chunks"))
+                        .split(',').map(String::toInt).toIntArray()
+                    require(requestedChunks.sum() == frameCount)
+                    val threads = arguments.getString("threads", "8").toInt()
+                    val original = ShortArray(frameCount * 2048)
+                    FishEngine(models.modelDir, threads).use { engine ->
+                        var offset = 0
+                        engine.decodeAcousticCodes(codes, requestedChunks) { block ->
+                            block.copyInto(original, offset)
+                            offset += block.size
+                        }
+                        check(offset == original.size)
+                    }
+                    val stateful = models.prepareStatefulFishDecoder()
+                    FishEngine(models.modelDir, threads, statefulDecoderDir = stateful).use { engine ->
+                        var stop = false
+                        var callbacks = 0
+                        val cancelled = runCatching {
+                            engine.decodeAcousticCodes(codes, requestedChunks, { stop }) {
+                                callbacks++
+                                stop = true
+                            }
+                        }.exceptionOrNull()
+                        if (requestedChunks.size > 1) check(cancelled is CancellationException && callbacks == 1)
+                        var peak = 0
+                        var nonzero = 0L
+                        for (chunks in listOf(requestedChunks, requestedChunks.reversedArray())) {
+                            var offset = 0
+                            engine.decodeAcousticCodes(codes, chunks) { block ->
+                                for (i in block.indices) {
+                                    val delta = kotlin.math.abs(original[offset + i].toInt() - block[i].toInt())
+                                    peak = maxOf(peak, delta)
+                                    if (delta != 0) nonzero++
+                                }
+                                offset += block.size
+                            }
+                            check(offset == original.size)
+                        }
+                        check(peak <= 2) { "Stateful PCM exceeds two-count tolerance: $peak" }
+                        result.putInt("max_pcm16_delta", peak)
+                        result.putLong("changed_pcm16", nonzero)
+                    }
+                    result.putInt("frames", frameCount)
+                    result.putInt("samples_per_replay", original.size)
                     finish(Activity.RESULT_OK, result)
                     return
                 }
@@ -288,8 +358,12 @@ class MatrixInstrumentation : Instrumentation() {
             }
             result.putString("profile", profile.name)
             result.putString("reference_sha256", profile.audioHash)
-            rt.startBenchmark(arguments.getString("text", BackendBenchmark.DEFAULT_SENTENCE), profile.id, engines)
-            val limit = SystemClock.elapsedRealtime() + 360_000
+            val fishDecoder = arguments.getString("fishDecoder")
+            require(fishDecoder == null || fishDecoder == "stateful" || fishDecoder == "original")
+            rt.startBenchmark(arguments.getString("text", BackendBenchmark.DEFAULT_SENTENCE), profile.id, engines,
+                fishDecoder?.let { it == "stateful" } ?: rt.prefs.statefulFish,
+                arguments.getString("warmRepetitions", "1").toInt())
+            val limit = SystemClock.elapsedRealtime() + 540_000
             var message = ""
             while (rt.benchmarkState.running && SystemClock.elapsedRealtime() < limit) {
                 val progress = rt.benchmarkState.message
