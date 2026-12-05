@@ -5,6 +5,7 @@ INT8 ONNX adaptation published by crobs808: https://huggingface.co/crobs808/voic
 Conversion revision: d4190d8a5741586f4e4253ff358e8d5e90c33bb5
 The APK runs this conversion and downloads model files separately. The conversion includes quantization and export of the neural networks. This project did not train or modify the distributed weights.
 The experimental stateful DAC graph templates adapt the pinned conversion by exposing attention and convolution state. The templates use the same CC BY-NC-SA 4.0 terms and reference the installed parameter files.
+The slow-transformer recipes use the same terms. They adapt grouped-query attention and the sampled projection range using the installed graph and parameters.
 License: https://creativecommons.org/licenses/by-nc-sa/4.0/
 
 Fish Speech inference and tokenizer implementation

@@ -1,0 +1,41 @@
+{
+  "revision": "d4190d8a5741586f4e4253ff358e8d5e90c33bb5",
+  "graph": {
+    "name": "slow_decode_compact.onnx",
+    "bytes": 3526478,
+    "sha256": "bbf2ff5a86c9e714f7ee157da4001ae190fdb94238079eed94945e2900e14d12"
+  },
+  "weights": {
+    "name": "slow_decode_compact.onnx.data",
+    "bytes": 4259840,
+    "sha256": "43f79f05df57c44a1ed9a9a24fa31f5243bd42b001239f118c4abad6c4eef594"
+  },
+  "sourceGraph": {
+    "name": "slow_decode.onnx",
+    "bytes": 3526482,
+    "sha256": "2d55fbebae941cd7cfa3239ef6ecdeda6180d5cfbd647f70713da15b25cf7378"
+  },
+  "sourceWeights": "slow_decode.onnx.data",
+  "weightOffset": 440401920,
+  "rowStride": 155776,
+  "firstColumn": 151616,
+  "columns": 4160,
+  "rows": 1024,
+  "edits": [
+    {
+      "offset": 24,
+      "bytes": 4,
+      "insert": "rJ7XAQ=="
+    },
+    {
+      "offset": 3325531,
+      "bytes": 100,
+      "insert": "Kl8IgAgIwCAQA0IIdmFsXzM4MDVqKQoIbG9jYXRpb24SHXNsb3dfZGVjb2RlX2NvbXBhY3Qub25ueC5kYXRhagsKBm9mZnNldBIBMGoRCgZsZW5ndGgSBzQyNTk4NDBwAQ=="
+    },
+    {
+      "offset": 3346163,
+      "bytes": 101,
+      "insert": "YmIKCmxpbmVhcl8xNDASEwoRCAESDQoCCAEKAggBCgMIwCAiPwowcGtnLnRvcmNoLmV4cG9ydC5ncmFwaF9zaWduYXR1cmUuT3V0cHV0U3BlYy5raW5kEgtVU0VSX09VVFBVVA=="
+    }
+  ]
+}
