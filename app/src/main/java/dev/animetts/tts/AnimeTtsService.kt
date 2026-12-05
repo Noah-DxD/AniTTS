@@ -2,12 +2,14 @@ package dev.animetts.tts
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import android.speech.tts.SynthesisCallback
 import android.speech.tts.SynthesisRequest
 import android.speech.tts.TextToSpeech
 import android.speech.tts.TextToSpeechService
 import android.speech.tts.Voice
+import dev.animetts.engine.BackendId
 import java.util.Locale
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicReference
@@ -67,7 +69,11 @@ class AnimeTtsService : TextToSpeechService() {
         else setOf(TextToSpeech.Engine.KEY_FEATURE_EMBEDDED_SYNTHESIS)
 
     override fun onSynthesizeText(request: SynthesisRequest, callback: SynthesisCallback) {
-        val job = Job()
+        val debug = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        val trace = if (debug && request.params.getBoolean("dev.animetts.trace") && rt.backend == BackendId.FISH) {
+            LiveSynthesisTrace(rt.prefs.statefulFish)
+        } else null
+        val job = Job(trace, bypassCache = debug && request.params.getBoolean("dev.animetts.bypassCache"))
         current.set(job)
         try {
             require(!request.params.getBoolean(OfflineFallback.MARKER, false))
@@ -86,6 +92,7 @@ class AnimeTtsService : TextToSpeechService() {
             rt.run(job, text, profileId, locale, request.speechRate, !request.params.getBoolean("dev.animetts.fishOnly"), options) { audio, bytes ->
                 if (job.stopped.get()) throw CancellationException()
                 if (format == null) {
+                    trace?.consumer("callback-start")
                     if (callback.start(audio.rate, audio.encoding, audio.channels) != TextToSpeech.SUCCESS) throw CancellationException()
                     format = audio
                 }
@@ -100,24 +107,42 @@ class AnimeTtsService : TextToSpeechService() {
                 var offset = 0
                 while (offset < bytes.size) {
                     val count = minOf(max, bytes.size - offset)
+                    trace?.consumer("callback-audio")
                     if (job.stopped.get() || callback.audioAvailable(bytes, offset, count) != TextToSpeech.SUCCESS)
                         throw CancellationException()
+                    trace?.accepted(count)
                     offset += count
                 }
             }
         } catch (_: CancellationException) {
-            if (!job.stopped.get()) callback.error(TextToSpeech.ERROR_OUTPUT)
+            if (!job.stopped.get()) {
+                trace?.consumer("callback-error")
+                callback.error(TextToSpeech.ERROR_OUTPUT)
+            }
         } catch (_: IllegalArgumentException) {
+            trace?.consumer("callback-error")
             callback.error(TextToSpeech.ERROR_INVALID_REQUEST)
         } catch (_: Exception) {
+            trace?.consumer("callback-error")
             callback.error(if (rt.models.ready) TextToSpeech.ERROR_SYNTHESIS else TextToSpeech.ERROR_NOT_INSTALLED_YET)
         } finally {
             current.compareAndSet(job, null)
-            rt.cancel(job)
-            callback.done()
+            try {
+                trace?.consumer("cleaning-request")
+                rt.cancel(job)
+                trace?.consumer("callback-done")
+                callback.done()
+            } finally {
+                trace?.finish()
+            }
         }
     }
-    override fun onStop() { current.get()?.let(rt::cancel) }
+    override fun onStop() {
+        current.get()?.let { job ->
+            job.trace?.requestStop()
+            rt.cancel(job)
+        }
+    }
     override fun onDestroy() { onStop(); rt.release(); super.onDestroy() }
 }
 

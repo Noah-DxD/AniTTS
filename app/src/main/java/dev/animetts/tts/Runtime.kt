@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import dev.animetts.engine.BackendId
+import dev.animetts.engine.FishBackend
 import dev.animetts.engine.GenerationSettings
 import dev.animetts.engine.InferenceBackend
 import dev.animetts.engine.VoiceCondition
@@ -23,7 +24,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
-internal class Job {
+internal class Job(val trace: LiveSynthesisTrace? = null, val bypassCache: Boolean = false) {
     val stopped = AtomicBoolean(false)
     val inferenceStopped = AtomicBoolean(false)
 }
@@ -72,9 +73,16 @@ internal class Runtime private constructor(val context: Context) {
     }
 
     fun cancel(job: Job) { job.stopped.set(true); cancelInference(job) }
-    private fun cancelInference(job: Job) = synchronized(this) {
-        job.inferenceStopped.set(true)
-        if (owner === job) engine?.cancel()
+    private fun cancelInference(job: Job) {
+        job.trace?.termination("waiting-lock")
+        synchronized(this) {
+            job.inferenceStopped.set(true)
+            if (owner === job) {
+                job.trace?.termination("native-cancel")
+                engine?.cancel()
+            }
+        }
+        job.trace?.termination("returned")
     }
     private fun unload() {
         synchronized(this) { engine?.close(); engine = null }
@@ -340,6 +348,8 @@ internal class Runtime private constructor(val context: Context) {
     fun run(job: Job, text: String, id: String?, locale: Locale, speed: Int, fallbackAllowed: Boolean,
             overrideSettings: GenerationSettings?, sink: AudioSink) {
         require(text.isNotBlank())
+        val trace = job.trace
+        trace?.consumer("preempting-background-work")
         warming.getAndSet(null)?.let(::cancel)
         cancelBenchmark()
         val selected = backend
@@ -350,13 +360,26 @@ internal class Runtime private constructor(val context: Context) {
         val window = FirstAudioWindow(start, target?.let { prefs.thresholdMs.toLong() })
         val events = ArrayBlockingQueue<Event>(3)
         fun push(event: Event) {
-            while (!job.inferenceStopped.get()) if (events.offer(event, 25, TimeUnit.MILLISECONDS)) return
-            throw CancellationException()
+            if (event is Event.Audio) trace?.produced(event.data.size)
+            trace?.queue(if (event is Event.Audio) "audio-offer" else "terminal-offer")
+            try {
+                while (!job.inferenceStopped.get()) if (events.offer(event, 25, TimeUnit.MILLISECONDS)) return
+                throw CancellationException()
+            } finally {
+                trace?.queue("idle")
+            }
+        }
+        fun fail(error: Exception, diagnostic: Throwable = error) {
+            if (job.inferenceStopped.get()) return
+            trace?.failed(diagnostic)
+            runCatching { push(Event.Failed(error)) }
         }
         val synthesize = Runnable {
             if (job.inferenceStopped.get()) return@Runnable
+            trace?.worker("acquiring-owner")
             synchronized(this) { owner = job }
             try {
+                trace?.worker("resolving-voice")
                 val profile = if (id == null) profiles.active() else profiles.list().firstOrNull { it.id == id }
                 requireNotNull(profile) { "Create and activate a voice profile first" }
                 check(backend == selected) { "The AI engine changed before this request started" }
@@ -366,30 +389,45 @@ internal class Runtime private constructor(val context: Context) {
                 val fields = cacheFields(selected, profile, text, locale, speed, settings, stateful)
                 val path = cache.path(profile.id, *fields)
                 val prepared = navigationCache.path(profile.id, model(selected).revision, *fields)
-                val limit = prefs.cacheMb * 1048576L
+                val limit = if (job.bypassCache) 0L else prefs.cacheMb * 1048576L
                 val emit = { bytes: ByteArray -> if (bytes.isNotEmpty()) push(Event.Audio(bytes)) }
-                if (navigationCache.replay(prepared, emit)) push(Event.End("Prepared navigation"))
+                trace?.worker("cache-lookup")
+                if (!job.bypassCache && navigationCache.replay(prepared, emit)) push(Event.End("Prepared navigation"))
                 else if (limit > 0 && cache.replay(path, emit)) push(Event.End("Audio cache"))
                 else {
+                    trace?.worker("opening-model")
                     val model = open(selected, statefulFish = stateful)
                     val cancelled = { job.inferenceStopped.get() }
                     if (cancelled()) throw CancellationException()
-                    val reference = model.prepare(profile, profiles, cancelled)
-                    cache.generate(path, limit, emit) { output ->
-                        synthesizePcm(model, text, reference, settings, speed, cancelled, output)
+                    val tracedFish = trace?.let { activeTrace ->
+                        (model as? FishBackend)?.apply { observeNativeStage(activeTrace::native) }
+                    }
+                    try {
+                        trace?.worker("conditioning")
+                        val reference = model.prepare(profile, profiles, cancelled)
+                        trace?.worker("generating")
+                        cache.generate(path, limit, emit) { output ->
+                            synthesizePcm(model, text, reference, settings, speed, cancelled, output)
+                            trace?.worker("finalizing-audio")
+                        }
+                    } finally {
+                        tracedFish?.observeNativeStage(null)
                     }
                     push(Event.End(model.provider))
                 }
             } catch (e: Exception) {
-                if (!job.inferenceStopped.get()) runCatching { push(Event.Failed(e)) }
+                fail(e)
             } catch (e: OutOfMemoryError) {
-                if (!job.inferenceStopped.get()) runCatching { push(Event.Failed(IllegalStateException("Insufficient memory for ${selected.label}", e))) }
+                fail(IllegalStateException("Insufficient memory for ${selected.label}", e), e)
             } catch (e: LinkageError) {
-                if (!job.inferenceStopped.get()) runCatching { push(Event.Failed(IllegalStateException("Could not load the inference runtime", e))) }
+                fail(IllegalStateException("Could not load the inference runtime", e), e)
             } finally {
+                trace?.worker("releasing-owner")
                 synchronized(this) { if (owner === job) owner = null }
+                trace?.worker("exited")
             }
         }
+        trace?.consumer("submitting-worker")
         val task = synchronized(requestSubmission) {
             preparing.get()?.let(::cancel)
             // An uninstalled pack must fail immediately, even when the worker is downloading it.
@@ -401,15 +439,18 @@ internal class Runtime private constructor(val context: Context) {
         fun deliver(format: Format, bytes: ByteArray) {
             if (job.stopped.get()) throw CancellationException()
             window.accept(SystemClock.elapsedRealtime())
+            trace?.consumer("delivering-pcm")
             sink.write(format, bytes)
+            trace?.consumer("waiting-for-pcm")
         }
         try {
             var source = ""
+            trace?.consumer("waiting-for-pcm")
             while (source.isEmpty()) {
                 if (job.stopped.get()) throw CancellationException()
                 val waitMs = window.remaining(SystemClock.elapsedRealtime())
                 if (waitMs == 0L) break
-                when (val event = events.poll(minOf(25L, waitMs), TimeUnit.MILLISECONDS)) {
+                when (val event = awaitSynthesisEvent(events, task, minOf(25L, waitMs), job.stopped) { Event.Failed(it) }) {
                     null -> continue
                     is Event.Audio -> {
                         if (window.remaining(SystemClock.elapsedRealtime()) == 0L) break
@@ -419,16 +460,22 @@ internal class Runtime private constructor(val context: Context) {
                         check(window.firstMs != null) { "The AI engine returned no PCM" }
                         source = event.source
                     }
-                    is Event.Failed -> if (window.canFallback) break else throw event.cause
+                    is Event.Failed -> {
+                        if (job.stopped.get()) throw CancellationException()
+                        trace?.failed(event.cause.cause ?: event.cause)
+                        if (window.canFallback) break else throw event.cause
+                    }
                 }
             }
             if (source.isEmpty()) {
+                trace?.consumer("fallback")
                 cancelInference(job)
                 OfflineFallback.synthesize(context, requireNotNull(target), locale, text, speed, job.stopped::get, ::deliver)
                 source = "Offline fallback"
             }
             record(source, requireNotNull(window.firstMs), SystemClock.elapsedRealtime() - start)
         } finally {
+            trace?.consumer("cleaning-worker")
             cancelInference(job)
             task?.cancel(false)
         }

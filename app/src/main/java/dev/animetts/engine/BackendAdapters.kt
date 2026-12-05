@@ -20,13 +20,17 @@ internal fun createBackend(
 
 private data class FishVoice(val reference: Reference) : VoiceCondition
 
-private class FishBackend(
+internal class FishBackend(
     dir: File, threads: Int, statefulDecoder: File?, graphTiming: ((String, Boolean, Long) -> Unit)?
 ) : InferenceBackend {
     override val id = BackendId.FISH
     override val provider = "ONNX Runtime CPU · $threads threads" +
         if (statefulDecoder != null) " · Stateful DAC" else ""
     private val engine = FishEngine(dir, threads, statefulDecoderDir = statefulDecoder, graphTiming = graphTiming)
+
+    fun observeNativeStage(observer: ((String?, Boolean) -> Unit)?) {
+        engine.nativeStageObserver = observer
+    }
 
     override fun preload(cancelled: () -> Boolean) = engine.preload(cancelled)
     override fun prepare(profile: VoiceProfile, store: ProfileStore, cancelled: () -> Boolean): VoiceCondition =

@@ -31,6 +31,7 @@ class FishEngine(
     private var closed = false
     private var lastVoice: LongArray? = null
     private var cachedVoice: OrtSession.Result? = null
+    internal var nativeStageObserver: ((name: String?, opening: Boolean) -> Unit)? = null
     private val statefulDac = statefulDecoderDir?.let {
         FishStatefulDac(environment, ::session, ::run, ::checkCancelled, graphTiming)
     }
@@ -52,7 +53,9 @@ class FishEngine(
                 FishStatefulDac.ATTENTION, FishStatefulDac.VOCODER -> requireNotNull(statefulDecoderDir)
                 else -> modelDir
             }
-            environment.createSession(File(dir, "$name.onnx").absolutePath, options).also {
+            observeNativeStage(name, opening = true) {
+                environment.createSession(File(dir, "$name.onnx").absolutePath, options)
+            }.also {
                 graphTiming?.invoke(name, true, System.nanoTime() - started)
             }
         }
@@ -78,6 +81,12 @@ class FishEngine(
         if (cancelled() || Thread.currentThread().isInterrupted) throw CancellationException("Speech cancelled")
     }
 
+    private inline fun <T> observeNativeStage(name: String, opening: Boolean, action: () -> T): T {
+        val observer = nativeStageObserver ?: return action()
+        observer(name, opening)
+        return try { action() } finally { observer(null, opening) }
+    }
+
     private fun run(
         name: String,
         session: OrtSession,
@@ -91,8 +100,10 @@ class FishEngine(
         }
         val started = if (graphTiming != null) System.nanoTime() else 0L
         try {
-            if (pinnedOutputs.isEmpty()) session.run(inputs, options)
-            else session.run(inputs, session.outputNames - pinnedOutputs.keys, pinnedOutputs, options)
+            observeNativeStage(name, opening = false) {
+                if (pinnedOutputs.isEmpty()) session.run(inputs, options)
+                else session.run(inputs, session.outputNames - pinnedOutputs.keys, pinnedOutputs, options)
+            }
         } finally {
             synchronized(cancellationLock) { active = null }
             graphTiming?.invoke(name, false, System.nanoTime() - started)
