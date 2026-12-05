@@ -2,6 +2,10 @@
 #include "tts_runner.h"
 #include "runner_profile.h"
 
+#ifdef ANIMETTS_QWEN_LAB
+#include "qwen_lab.h"
+#endif
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -142,6 +146,12 @@ int main(int argc, char **argv) try {
     std::fputs("case,threads,requested_provider,stream_chunk_ms,load_ms,conditioning_ms,first_pcm_ms,total_ms,pcm_seconds,rtf,"
                "peak_rss_kib,chunks,seed,prefix_frames,first_chunk_seconds,max_playback_gap_ms,prompt_ms,prefill_ms,"
                "generation_wall_ms,decoder_ms,reuse_voice,backbone_batch_cap\n", table.get());
+#ifdef ANIMETTS_QWEN_LAB
+    const auto stages = open_file(output + "/qwen-stages.csv", "wb");
+    if (!stages) throw std::runtime_error("Cannot open qwen-stages.csv");
+    std::fputs("case,causal_chunk_frames,backbone_decode_ms,codec_heads_ms,stream_decoder_ms,callback_ms,input_copy_ms,"
+               "samples,frames,decode_windows,reused_tails\n", stages.get());
+#endif
     std::string active_reference;
     std::unique_ptr<codec_common::tts_runner_voice> voice;
     for (std::string line = read_line(plan.get()); !line.empty(); line = read_line(plan.get())) {
@@ -188,6 +198,9 @@ int main(int argc, char **argv) try {
         animetts::profile.prefixFrames = prefix_frames;
         animetts::profile.multipleChunks = cadence == "multiple";
         animetts::profile.reuseVoicePrefix = reuse_voice_prefix;
+#ifdef ANIMETTS_QWEN_LAB
+        animetts::qwen_stages = {};
+#endif
         const auto started = Clock::now();
         request.on_audio = [&](const float *samples, int frames, int sample_rate, int channels) {
             if (channels != 1 || frames <= 0 || (rate != 0 && rate != sample_rate)) return false;
@@ -223,6 +236,25 @@ int main(int argc, char **argv) try {
                      first_chunk_seconds, max_gap_ms, profile.promptMs, profile.prefillMs, profile.generationWallMs, result.decode_ms,
                      reuse_voice_prefix ? 1 : 0, animetts::batchCap);
         std::fflush(table.get());
+#ifdef ANIMETTS_QWEN_LAB
+        const auto & lab = animetts::qwen_stages;
+        std::fprintf(stages.get(), "%s,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%zu,%d,%d,%d\n",
+                     name.c_str(), animetts::qwen_experimental_chunk(), lab.backbone_ms, lab.code_heads_ms,
+                     lab.decoder_ms, lab.delivery_ms, lab.input_copy_ms, pcm.size(), result.n_frames,
+                     lab.decode_windows - lab.reused_tails, lab.reused_tails);
+        std::fflush(stages.get());
+        if (!lab.codes.empty()) {
+            const auto fixture = open_file(output + "/" + name + ".codes", "wb");
+            if (!fixture) throw std::runtime_error("Cannot write the Qwen decoder fixture");
+            std::fwrite("QTTS", 1, 4, fixture.get());
+            write_le(fixture.get(), static_cast<uint32_t>(lab.generation_frames), 4);
+            write_le(fixture.get(), static_cast<uint32_t>(lab.codebooks), 4);
+            for (const int32_t code : lab.codes) write_le(fixture.get(), static_cast<uint32_t>(code), 4);
+            if (std::fflush(fixture.get()) != 0 || std::ferror(fixture.get())) {
+                throw std::runtime_error("Could not write the Qwen decoder fixture");
+            }
+        }
+#endif
         std::printf("pocket %s: TTFA %.1f ms; total %.1f ms\n", name.c_str(), first, total);
     }
     return 0;
