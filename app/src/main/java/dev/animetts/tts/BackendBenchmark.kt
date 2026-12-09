@@ -1,6 +1,7 @@
 package dev.animetts.tts
 
 import android.os.Debug
+import android.os.Process
 import android.os.SystemClock
 import dev.animetts.engine.BackendId
 import dev.animetts.engine.GenerationSettings
@@ -50,7 +51,8 @@ internal object BackendBenchmark {
         val referenceConditioningMs: Long = 0,
         val pcmCallbacks: Int = 0,
         val maxPlaybackGapMs: Long = 0,
-        val graphTimings: List<GraphTiming> = emptyList()
+        val graphTimings: List<GraphTiming> = emptyList(),
+        val processCpuMs: Long = 0
     ) {
         val realTimeFactor: Double get() = synthesisMs / 1000.0 / durationSeconds
     }
@@ -187,12 +189,15 @@ internal object BackendBenchmark {
             val firstPcmMs: Long
             val prepareMs: Long
             val synthesisMs: Long
+            val processCpuMs: Long
             RandomAccessFile(temp, "rw").use { wav ->
                 wav.seek(44)
                 val started = SystemClock.elapsedRealtime()
+                val cpuStarted = Process.getElapsedCpuTime()
                 prepare()
                 checkActive(cancelled)
                 val synthesisStart = SystemClock.elapsedRealtime()
+                val cpuSynthesisStart = Process.getElapsedCpuTime()
                 prepareMs = synthesisStart - started
                 val timedFrom = if (includePreparation) started else synthesisStart
                 synthesize { pcm ->
@@ -209,6 +214,7 @@ internal object BackendBenchmark {
                     }
                 }
                 synthesisMs = SystemClock.elapsedRealtime() - synthesisStart
+                processCpuMs = Process.getElapsedCpuTime() - if (includePreparation) cpuStarted else cpuSynthesisStart
                 checkActive(cancelled)
                 check(sampleCount > 0L) { "The backend returned no PCM" }
                 firstPcmMs = checkNotNull(firstAt) - timedFrom
@@ -218,7 +224,8 @@ internal object BackendBenchmark {
             Files.move(temp.toPath(), output.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             val totalMs = if (includePreparation) prepareMs + synthesisMs else synthesisMs
             Pass(firstPcmMs, totalMs, prepareMs, synthesisMs, sampleCount.toDouble() / sampleRate,
-                pss.readPeak(), output, before, deviceReading(), pcmCallbacks = pcmCallbacks, maxPlaybackGapMs = maxPlaybackGapMs)
+                pss.readPeak(), output, before, deviceReading(), pcmCallbacks = pcmCallbacks,
+                maxPlaybackGapMs = maxPlaybackGapMs, processCpuMs = processCpuMs)
         } finally {
             temp.delete()
         }

@@ -8,6 +8,8 @@ class Preferences(context: Context) {
     val cacheMb get() = data.getInt("cacheMb", 64).coerceIn(0, 1024)
     val preload get() = data.getBoolean("preload", false)
     val statefulFish get() = data.getBoolean("statefulFish", false)
+    val sharedFish get() = data.getBoolean("sharedFish", false)
+    val causalQwen get() = data.getBoolean("causalQwen", false)
     val logging get() = data.getBoolean("logging", false)
     val fallback get() = data.getString("fallback", "") ?: ""
     val thresholdMs get() = data.getInt("thresholdMs", 2000).coerceIn(250, 30000)

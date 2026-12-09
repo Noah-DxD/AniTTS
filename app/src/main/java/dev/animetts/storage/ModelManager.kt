@@ -28,6 +28,20 @@ class ModelManager(context: Context, private val backend: BackendId = BackendId.
     val totalBytes: Long get() = pack.total
     val installedBytes: Long get() = listOf(modelDir, stage).sumOf { dir -> dir.listFiles()?.sumOf { it.length() } ?: 0L }
 
+    internal fun prepareCompactFishProjection(): File = synchronized(lock) {
+        check(backend == BackendId.FISH && ready) { "Install and verify the Fish model first" }
+        val metadata = app.assets.open("fish-projection.json").bufferedReader().use { JSONObject(it.readText()) }
+        check(metadata.getString("revision") == revision) { "Compact projection requires its pinned Fish model" }
+        FishProjectionFiles.materialize(modelDir, metadata)
+    }
+
+    internal fun prepareSharedFishSlowCache(): File = synchronized(lock) {
+        check(backend == BackendId.FISH && ready) { "Install and verify the Fish model first" }
+        val metadata = app.assets.open("fish-shared-slow.json").bufferedReader().use { JSONObject(it.readText()) }
+        check(metadata.getString("revision") == revision) { "Shared KV requires its pinned Fish model" }
+        FishSharedSlowFiles.materialize(modelDir, metadata)
+    }
+
     internal fun prepareStatefulFishDecoder(): File = synchronized(lock) {
         check(backend == BackendId.FISH && ready) { "Install and verify the Fish model first" }
         val metadata = JSONObject(app.assets.open("fish-dac/manifest.json").bufferedReader().use { it.readText() })

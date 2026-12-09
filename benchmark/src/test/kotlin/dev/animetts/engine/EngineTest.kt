@@ -53,4 +53,27 @@ class EngineTest {
         assertEquals(4, sample.sample(scores, first = 1, count = 3, lane = 0, eos = 4))
         assertEquals(2, sample.sample(scores, first = 1, count = 3, lane = 1))
     }
+
+    @Test fun compactSlowLogitsPreserveTokenIdsAndSeededSampling() {
+        val offset = FishEngine.COMPACT_OFFSET
+        val first = 151658
+        val eos = 151647
+        val logits = FloatArray(155776) { (it % 29) / 10f }
+        val compact = logits.copyOfRange(offset, offset + FishEngine.COMPACT_LOGITS)
+        val settings = GenerationSettings()
+        val original = Sampler(settings, Random(42))
+        val reduced = Sampler(settings, Random(42))
+        val originalScores = FloatBuffer.wrap(logits)
+        val reducedScores = FloatBuffer.wrap(compact)
+        repeat(30) {
+            val expected = original.sample(originalScores, first, 4096, 0, eos)
+            val actual = reduced.sample(reducedScores, first, 4096, 0, eos, logitOffset = offset)
+            assertEquals(expected, actual)
+            val frame = LongArray(BOOKS + 1).also { it[0] = expected.toLong() }
+            original.remember(frame)
+            reduced.remember(frame)
+        }
+        reducedScores.put(eos - offset, 100f)
+        assertEquals(eos, reduced.sample(reducedScores, first, 4096, 0, eos, logitOffset = offset))
+    }
 }

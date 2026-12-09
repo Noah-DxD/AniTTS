@@ -39,8 +39,59 @@ def layer_lookup(path):
     return layer_of
 
 
+def graph_scopes(path):
+    graph = onnx.load(path, load_external_data=False).graph
+    producers = {output: node for node in graph.node for output in node.output}
+    consumers = collections.defaultdict(list)
+    for node in graph.node:
+        for value in dict.fromkeys(node.input):
+            consumers[value].append(node)
+
+    def follow(value, kind):
+        node, = (node for node in consumers[value] if node.op_type == kind)
+        return node
+
+    normalizations = [node for node in graph.node if node.op_type == "Mul" and any(
+        value.endswith("_norm.weight") or value == "m.norm.weight" for value in node.input)]
+    norm_values = {node.output[0] for node in normalizations}
+
+    def ancestors(value, stop, names):
+        node = producers.get(value)
+        if value in stop or node is None or node.name in names:
+            return
+        names.add(node.name)
+        for source in node.input:
+            ancestors(source, stop, names)
+
+    norm = set()
+    for operation in normalizations:
+        value, = (value for value in operation.input if not value.endswith(".weight"))
+        unweighted = producers[value]
+        source, = (item for item in unweighted.input
+                   if producers.get(item) is None or producers[item].op_type != "Reciprocal")
+        ancestors(operation.output[0], {source}, norm)
+
+    copies, rotary = set(), set()
+    for layer in range(28):
+        key_name = "cat" if layer == 0 else f"cat_{2 * layer}"
+        for plane, name in enumerate((key_name, f"cat_{2 * layer + 1}")):
+            copies.add(producers[name].name)
+            for kind in ("Slice", "Unsqueeze", "Expand", "Reshape"):
+                node = follow(name, kind)
+                if kind in ("Slice", "Expand"):
+                    copies.add(node.name)
+                name = node.output[0]
+            if plane == 0:
+                qk = follow(follow(name, "Transpose").output[0], "MatMul")
+                ancestors(qk.input[0], norm_values, rotary)
+                ancestors(producers[key_name].input[1], norm_values, rotary)
+    return {"kv_copy_and_expand": copies, "rotary_and_layout": rotary, "rms_normalization": norm}
+
+
 def summarize(trace_path, graph_path):
     layer_of = layer_lookup(graph_path)
+    scopes = graph_scopes(graph_path)
+    scope_times = collections.Counter()
     ops = collections.defaultdict(collections.Counter)
     layers = collections.defaultdict(collections.Counter)
     sessions = collections.Counter()
@@ -67,6 +118,10 @@ def summarize(trace_path, graph_path):
             label = "unattributed" if layer is None else "embedding" if layer < 0 else "head" if layer >= 28 else str(layer)
             layers[label][operation] += duration
             largest[name] += duration
+            origin = name.split("/", 1)[0].removesuffix("_kernel_time")
+            for scope, nodes in scopes.items():
+                if origin in nodes:
+                    scope_times[scope] += duration
     if not ops or not sessions.get("model_run"):
         raise ValueError("Missing ORT kernel or model-run events")
     return {
@@ -75,6 +130,7 @@ def summarize(trace_path, graph_path):
         "providers": dict(providers),
         "operators": dict(sorted(ops.items(), key=lambda row: row[1]["elapsed_us"], reverse=True)),
         "layerOperatorUs": dict(layers),
+        "graphScopesUs": dict(scope_times),
         "topNodesUs": dict(largest.most_common(24)),
     }
 

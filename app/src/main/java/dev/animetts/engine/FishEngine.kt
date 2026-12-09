@@ -21,6 +21,9 @@ class FishEngine(
     private val threads: Int,
     private val spinMicros: Int = 0,
     private val statefulDecoderDir: File? = null,
+    private val slowDecodeProfile: File? = null,
+    private val compactSlowDecode: File? = null,
+    private val sharedSlowDecode: File? = null,
     private val graphTiming: ((graph: String, sessionLoad: Boolean, elapsedNanos: Long) -> Unit)? = null
 ) : Closeable {
     private val environment = OrtEnvironment.getEnvironment()
@@ -32,6 +35,8 @@ class FishEngine(
     private var lastVoice: LongArray? = null
     private var cachedVoice: OrtSession.Result? = null
     internal var nativeStageObserver: ((name: String?, opening: Boolean) -> Unit)? = null
+    internal var acousticFrameObserver: ((LongArray) -> Unit)? = null
+    internal var allocateSharedSlowCache: ((Int) -> FishKvAllocation)? = null
     private val statefulDac = statefulDecoderDir?.let {
         FishStatefulDac(environment, ::session, ::run, ::checkCancelled, graphTiming)
     }
@@ -48,13 +53,15 @@ class FishEngine(
             // Sequence shapes change every step. Large retained arenas compete with navigation.
             options.setMemoryPatternOptimization(false)
             options.setCPUArenaAllocator(false)
+            if (name == "slow_decode") slowDecodeProfile?.let { options.enableProfiling(it.absolutePath) }
             val started = if (graphTiming != null) System.nanoTime() else 0L
-            val dir = when (name) {
-                FishStatefulDac.ATTENTION, FishStatefulDac.VOCODER -> requireNotNull(statefulDecoderDir)
-                else -> modelDir
+            val graph = when (name) {
+                FishStatefulDac.ATTENTION, FishStatefulDac.VOCODER -> File(requireNotNull(statefulDecoderDir), "$name.onnx")
+                "slow_decode" -> sharedSlowDecode ?: compactSlowDecode ?: File(modelDir, "$name.onnx")
+                else -> File(modelDir, "$name.onnx")
             }
             observeNativeStage(name, opening = true) {
-                environment.createSession(File(dir, "$name.onnx").absolutePath, options)
+                environment.createSession(graph.absolutePath, options)
             }.also {
                 graphTiming?.invoke(name, true, System.nanoTime() - started)
             }
@@ -62,6 +69,12 @@ class FishEngine(
     }
 
     private fun session(name: String) = sessions.getOrPut(name) { createSession(name) }
+
+    @Synchronized
+    internal fun finishSlowDecodeProfile(): File {
+        check(slowDecodeProfile != null)
+        return File(sessions.getValue("slow_decode").endProfiling()).also { check(it.isFile) }
+    }
 
     @Synchronized
     fun preload(cancelled: () -> Boolean = { false }) {
@@ -203,6 +216,7 @@ class FishEngine(
         val frames = ArrayList<LongArray>()
         val past = emptyCache(128)
         val stream = statefulDac?.Stream()
+        val shared = sharedSlowDecode?.let { FishSharedSlowCache(environment, checkNotNull(allocateSharedSlowCache)) }
         var slow: OrtSession.Result? = null
         try {
             // S1's prefill only accepts empty KV inputs. For a short target we can append
@@ -218,7 +232,8 @@ class FishEngine(
                         row[0] = id.toLong()
                         val previous = slow
                         longTensor(row, 1, BOOKS + 1L, 1).use { input ->
-                            slow = ar("slow_decode", input, longArrayOf((prefixLength + index).toLong()), previous ?: cachedVoice, past, cancelled)
+                            slow = ar("slow_decode", input, longArrayOf((prefixLength + index).toLong()),
+                                previous ?: cachedVoice, past, cancelled, shared)
                         }
                         previous?.close()
                     }
@@ -241,9 +256,9 @@ class FishEngine(
             while (length + generated < CONTEXT) {
                 checkCancelled(cancelled)
                 val state = checkNotNull(slow)
-                val semantic = sampler.sample(
-                    state.tensor("linear_140").floatBuffer, tokenizer.semanticStart, 4096, 0, tokenizer.end
-                )
+                val logits = state.tensor("linear_140").floatBuffer
+                val semantic = sampler.sample(logits, tokenizer.semanticStart, 4096, 0, tokenizer.end,
+                    logitOffset = if (compactSlowDecode != null && logits.limit() == COMPACT_LOGITS) COMPACT_OFFSET else 0)
                 if (semantic == tokenizer.end) {
                     check(generated > 0) { "The model returned an empty utterance" }
                     if (emitted < generated) emit()
@@ -252,6 +267,7 @@ class FishEngine(
                 val frame = profileFish(graphTiming, "acoustic_residuals_total") {
                     residuals(state.tensor("slice_58"), semantic, sampler, cancelled)
                 }
+                acousticFrameObserver?.invoke(frame)
                 frames.add(frame)
                 generated++
                 sampler.remember(frame)
@@ -260,7 +276,8 @@ class FishEngine(
                     nextEmission += if (emitted == firstBlock) 20 else 40
                 }
                 longTensor(frame, 1, BOOKS + 1L, 1).use { input ->
-                    slow = ar("slow_decode", input, longArrayOf((length + generated - 1).toLong()), state, past, cancelled)
+                    slow = ar("slow_decode", input, longArrayOf((length + generated - 1).toLong()),
+                        state, past, cancelled, shared)
                 }
                 state.close()
             }
@@ -268,6 +285,7 @@ class FishEngine(
         } finally {
             stream?.close()
             slow?.close()
+            shared?.close()
             past.close()
         }
     }
@@ -327,13 +345,19 @@ class FishEngine(
 
     private fun ar(
         name: String, input: OnnxTensor, positions: LongArray, previous: OrtSession.Result?,
-        empty: OnnxTensor, cancelled: () -> Boolean
+        empty: OnnxTensor, cancelled: () -> Boolean, shared: FishSharedSlowCache? = null
     ): OrtSession.Result {
         checkCancelled(cancelled)
         val graph = session(name)
         val started = if (graphTiming == null) 0L else System.nanoTime()
         return longTensor(positions, positions.size.toLong()).use { position ->
             val inputs = hashMapOf("in_0" to input, "in_1" to position)
+            if (shared != null) {
+                return@use shared.append(positions.single().toInt(), previous, inputs, { checkCancelled(cancelled) }) { pinned ->
+                    graphTiming?.invoke("ar_input_setup_total", false, System.nanoTime() - started)
+                    run(name, graph, inputs, cancelled, pinned)
+                }
+            }
             for (i in 0 until if (name.startsWith("slow")) 56 else 8) {
                 val outputName = if (i == 0) "cat" else "cat_$i"
                 inputs["in_${i + 2}"] = previous?.tensor(outputName) ?: empty
@@ -379,6 +403,8 @@ class FishEngine(
 
     companion object {
         const val SAMPLE_RATE = 44100
+        internal const val COMPACT_OFFSET = 151616
+        internal const val COMPACT_LOGITS = 4160
         private const val MAX_CACHED_PREFIX = 1024
         private const val MAX_CACHED_TARGET = 8
     }
