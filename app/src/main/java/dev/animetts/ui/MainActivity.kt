@@ -700,6 +700,32 @@ class MainActivity : Activity() {
                         }
                     }.setNegativeButton("Cancel", null).show()
             }
+            button(compute, if (options.sharedFish) "Fish transformer · Shared KV (experimental)" else "Fish transformer · Original",
+                !busy && !benchmarkRunning) {
+                AlertDialog.Builder(this).setTitle("Fish transformer")
+                    .setSingleChoiceItems(arrayOf("Original CPU transformer", "Shared KV CPU transformer (experimental)"),
+                        if (options.sharedFish) 1 else 0) { dialog, index ->
+                        dialog.dismiss()
+                        if (options.sharedFish != (index == 1)) {
+                            preview.stop()
+                            background("Switching Fish transformer…", { rt.selectFishTransformer(index == 1) })
+                        }
+                    }.setNegativeButton("Cancel", null).show()
+            }
+        }
+        if (rt.backend == BackendId.QWEN) {
+            button(compute, if (options.causalQwen) "Qwen streaming · Causal (experimental)" else "Qwen streaming · Original",
+                !busy && !benchmarkRunning) {
+                AlertDialog.Builder(this).setTitle("Qwen streaming")
+                    .setSingleChoiceItems(arrayOf("Original CPU stream", "Causal CPU stream (experimental)"),
+                        if (options.causalQwen) 1 else 0) { dialog, index ->
+                        dialog.dismiss()
+                        if (options.causalQwen != (index == 1)) {
+                            preview.stop()
+                            background("Switching Qwen stream…", { rt.selectQwenCausal(index == 1) })
+                        }
+                    }.setNegativeButton("Cancel", null).show()
+            }
         }
         slider(compute, "CPU threads", options.threads, 1, 8) { options.data.edit().putInt("threads", it).apply() }
         toggle(compute, "Preload model on service start", options.preload) {

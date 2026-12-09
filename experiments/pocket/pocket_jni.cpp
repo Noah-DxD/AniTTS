@@ -20,6 +20,7 @@ struct Engine {
     std::atomic_bool stop{false};
     bool qwen = false;
     bool buffered = false;
+    bool qwen_causal = false;
 };
 
 std::string bytes(JNIEnv* env, jbyteArray value) {
@@ -78,6 +79,7 @@ struct ScopedCallback {
 
 // Called from our build-local addition at the pinned runner's acoustic-frame loop.
 extern "C" bool animetts_pocket_stopped() { return current && current->cancelled(); }
+extern "C" bool animetts_qwen_causal_enabled() { return current && current->engine->qwen_causal; }
 
 extern "C" JNIEXPORT jint JNICALL
 Java_dev_animetts_engine_pocket_PocketEngine_nativeCpuThreads(JNIEnv*, jobject, jint requested) {
@@ -92,7 +94,8 @@ Java_dev_animetts_engine_pocket_PocketEngine_nativeCpuThreads(JNIEnv*, jobject, 
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_dev_animetts_engine_pocket_PocketEngine_nativeOpenModel(JNIEnv* env, jobject, jbyteArray backbone,
-                                                             jbyteArray codec, jint threads, jboolean qwen, jboolean buffered) {
+                                                             jbyteArray codec, jint threads, jboolean qwen,
+                                                             jboolean buffered, jboolean qwen_causal) {
     try {
         // The vendor informational logger includes raw prompts. Production
         // synthesis must never forward these to Android logcat or stderr.
@@ -107,6 +110,7 @@ Java_dev_animetts_engine_pocket_PocketEngine_nativeOpenModel(JNIEnv* env, jobjec
         auto engine = std::make_unique<Engine>();
         engine->qwen = qwen != JNI_FALSE;
         engine->buffered = buffered != JNI_FALSE;
+        engine->qwen_causal = engine->qwen && !engine->buffered && qwen_causal != JNI_FALSE;
         std::string error;
         engine->session.reset(tts_runner_load(params, &error));
         if (!engine->session) throw std::runtime_error(error);

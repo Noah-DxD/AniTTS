@@ -1,6 +1,7 @@
 package dev.animetts.tts
 
 import dev.animetts.engine.BackendId
+import dev.animetts.engine.ComputeMode
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -82,12 +83,18 @@ class PlaybackTest {
         assertFalse(reopened.contains(original))
     }
 
-    @Test fun statefulFishKeepsExistingEngineCacheIdentities() {
+    @Test fun experimentalModesKeepExistingEngineCacheIdentities() {
         val fish = BackendId.FISH
-        assertEquals(fish.cacheKey, fish.synthesisCacheKey(false))
-        assertNotEquals(fish.cacheKey, fish.synthesisCacheKey(true))
-        for (engine in BackendId.entries.filter { it != fish }) {
-            assertEquals(engine.cacheKey, engine.synthesisCacheKey(true))
-        }
+        val qwen = BackendId.QWEN
+        val default = ComputeMode()
+        assertEquals(fish.cacheKey, fish.synthesisCacheKey(default))
+        assertEquals(qwen.cacheKey, qwen.synthesisCacheKey(default))
+        assertEquals(4, listOf(default, ComputeMode(statefulFish = true), ComputeMode(sharedFish = true),
+            ComputeMode(statefulFish = true, sharedFish = true)).map(fish::synthesisCacheKey).toSet().size)
+        assertNotEquals(qwen.cacheKey, qwen.synthesisCacheKey(ComputeMode(causalQwen = true)))
+        assertEquals(fish.cacheKey, fish.synthesisCacheKey(ComputeMode(causalQwen = true)))
+        assertEquals(qwen.cacheKey, qwen.synthesisCacheKey(ComputeMode(statefulFish = true, sharedFish = true)))
+        for (engine in BackendId.entries.filter { it != fish && it != qwen })
+            assertEquals(engine.cacheKey, engine.synthesisCacheKey(ComputeMode(true, true, true)))
     }
 }

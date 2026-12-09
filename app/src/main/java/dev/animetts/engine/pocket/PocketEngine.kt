@@ -8,11 +8,15 @@ import java.nio.file.StandardCopyOption
 import java.util.concurrent.CancellationException
 
 /** Native CPU session for the pinned Japanese Pocket and Qwen GGUF pairs, with UTF-8 inputs. */
-class PocketEngine(backbone: File, codec: File, threads: Int, private val qwen: Boolean, buffered: Boolean) : Closeable {
+class PocketEngine(
+    backbone: File, codec: File, threads: Int, private val qwen: Boolean, buffered: Boolean,
+    qwenCausal: Boolean = false
+) : Closeable {
     private val lifetime = Any()
     val cpuThreads = nativeCpuThreads(threads.coerceAtLeast(1))
     private var handle = nativeOpenModel(
-        backbone.absolutePath.encodeToByteArray(), codec.absolutePath.encodeToByteArray(), cpuThreads, qwen, buffered
+        backbone.absolutePath.encodeToByteArray(), codec.absolutePath.encodeToByteArray(),
+        cpuThreads, qwen, buffered, qwenCausal
     )
 
     // The call gate protects the single native inference slot. Cancellation uses a separate
@@ -72,7 +76,9 @@ class PocketEngine(backbone: File, codec: File, threads: Int, private val qwen: 
     }
 
     private external fun nativeCpuThreads(requested: Int): Int
-    private external fun nativeOpenModel(backbone: ByteArray, codec: ByteArray, threads: Int, qwen: Boolean, buffered: Boolean): Long
+    private external fun nativeOpenModel(
+        backbone: ByteArray, codec: ByteArray, threads: Int, qwen: Boolean, buffered: Boolean, qwenCausal: Boolean
+    ): Long
     private external fun nativeArm(handle: Long)
     private external fun nativeCancel(handle: Long)
     private external fun nativeClose(handle: Long)

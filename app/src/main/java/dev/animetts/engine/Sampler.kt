@@ -11,11 +11,11 @@ internal class Sampler(private val settings: GenerationSettings, private val ran
     private val recent = Array(BOOKS + 1) { IntArray(16) { -1 } }
     private var cursor = 0
 
-    fun sample(buffer: FloatBuffer, first: Int, count: Int, lane: Int, eos: Int = -1): Int {
+    fun sample(buffer: FloatBuffer, first: Int, count: Int, lane: Int, eos: Int = -1, logitOffset: Int = 0): Int {
         val size = count + if (eos >= 0) 1 else 0
         for (i in 0 until size) {
             val id = if (i == count) eos else first + i
-            val score = buffer[id].toDouble()
+            val score = buffer[id - logitOffset].toDouble()
             require(score.isFinite()) { "Invalid logit for token $id" }
             scores[i] = when {
                 id !in recent[lane] -> score

@@ -18,6 +18,23 @@ enum class BackendId(
     QWEN("Qwen3-TTS 0.6B (experimental)", 24000, "qwen3-tts-9e8a80c-raw24k-v1",
         "model-qwen.json", "models-qwen", "qwen");
 
-    internal fun synthesisCacheKey(statefulFish: Boolean): String =
-        if (this == FISH && statefulFish) "$cacheKey-stateful-dac-v1" else cacheKey
+    internal fun synthesisCacheKey(mode: ComputeMode): String = when (this) {
+        FISH -> {
+            val decoder = if (mode.statefulFish) "-stateful-dac-v1" else ""
+            val transformer = if (mode.sharedFish) "-shared-slow-kv-v1" else ""
+            cacheKey + decoder + transformer
+        }
+        QWEN -> if (mode.causalQwen) "$cacheKey-causal-stream-v1" else cacheKey
+        else -> cacheKey
+    }
+}
+
+internal data class ComputeMode(
+    val statefulFish: Boolean = false, val sharedFish: Boolean = false, val causalQwen: Boolean = false
+) {
+    fun forBackend(id: BackendId): ComputeMode = when (id) {
+        BackendId.FISH -> copy(causalQwen = false)
+        BackendId.QWEN -> copy(statefulFish = false, sharedFish = false)
+        else -> ComputeMode()
+    }
 }

@@ -117,6 +117,7 @@ internal class ComparisonStore(private val root: File) {
             })
             .put("durationSeconds", pass.durationSeconds).put("realTimeFactor", pass.realTimeFactor)
             .put("peakPssKiB", pass.peakPssKiB)
+            .put("processCpuMs", pass.processCpuMs)
             .put("deviceBefore", pass.deviceBefore?.json() ?: JSONObject.NULL)
             .put("deviceAfter", pass.deviceAfter?.json() ?: JSONObject.NULL)
             .put("humanRatings", JSONObject())

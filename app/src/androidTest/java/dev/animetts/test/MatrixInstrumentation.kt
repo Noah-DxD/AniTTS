@@ -41,6 +41,11 @@ class MatrixInstrumentation : Instrumentation() {
             val models = ModelManager(targetContext)
             val profiles = ProfileStore(targetContext)
             when (arguments.getString("mode")) {
+                "fish-transformer-probe" -> {
+                    runFishTransformerProbe(arguments, models, profiles, output, result)
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
                 "fish-dac" -> {
                     check(models.ready) { "Install the verified Fish Audio model before benchmarking its DAC" }
                     val threads = arguments.getString("threads", "4").toInt().also { require(it in 1..8) }
@@ -101,6 +106,30 @@ class MatrixInstrumentation : Instrumentation() {
                     check(rt.prefs.statefulFish == (mode == "stateful"))
                     result.putString("previous_decoder", if (previous) "stateful" else "original")
                     result.putString("decoder", mode)
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+                "configure-fish-transformer" -> {
+                    val rt = Runtime.get(targetContext)
+                    val mode = arguments.getString("transformer", "original")
+                    require(mode == "original" || mode == "shared")
+                    val previous = rt.prefs.sharedFish
+                    rt.selectFishTransformer(mode == "shared")
+                    check(rt.prefs.sharedFish == (mode == "shared"))
+                    result.putString("previous_transformer", if (previous) "shared" else "original")
+                    result.putString("transformer", mode)
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+                "configure-qwen-stream" -> {
+                    val rt = Runtime.get(targetContext)
+                    val mode = arguments.getString("stream", "original")
+                    require(mode == "original" || mode == "causal")
+                    val previous = rt.prefs.causalQwen
+                    rt.selectQwenCausal(mode == "causal")
+                    check(rt.prefs.causalQwen == (mode == "causal"))
+                    result.putString("previous_stream", if (previous) "causal" else "original")
+                    result.putString("stream", mode)
                     finish(Activity.RESULT_OK, result)
                     return
                 }
@@ -360,9 +389,15 @@ class MatrixInstrumentation : Instrumentation() {
             result.putString("reference_sha256", profile.audioHash)
             val fishDecoder = arguments.getString("fishDecoder")
             require(fishDecoder == null || fishDecoder == "stateful" || fishDecoder == "original")
+            val transformer = arguments.getString("fishTransformer")
+            require(transformer == null || transformer == "original" || transformer == "shared")
+            val qwenStream = arguments.getString("qwenStream")
+            require(qwenStream == null || qwenStream == "original" || qwenStream == "causal")
             rt.startBenchmark(arguments.getString("text", BackendBenchmark.DEFAULT_SENTENCE), profile.id, engines,
                 fishDecoder?.let { it == "stateful" } ?: rt.prefs.statefulFish,
-                arguments.getString("warmRepetitions", "1").toInt())
+                arguments.getString("warmRepetitions", "1").toInt(),
+                transformer?.let { it == "shared" } ?: rt.prefs.sharedFish,
+                qwenStream?.let { it == "causal" } ?: rt.prefs.causalQwen)
             val limit = SystemClock.elapsedRealtime() + 540_000
             var message = ""
             while (rt.benchmarkState.running && SystemClock.elapsedRealtime() < limit) {

@@ -4,7 +4,8 @@ param(
     [string]$Ndk = ".work/sdk/ndk/android-ndk-r28b",
     [string]$Output = ".work/pocket-native",
     [string]$CMake = "cmake",
-    [switch]$ProbeOnly
+    [switch]$ProbeOnly,
+    [switch]$QwenLab
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
@@ -100,6 +101,51 @@ $probeRunner = Replace-RunnerAnchor $probeRunner '    cp.op_offload = a.use_gpu;
         cp.n_ubatch = std::min(cp.n_ubatch, static_cast<uint32_t>(batch_cap));
     }
 '@
+if ($QwenLab) {
+    if (!$ProbeOnly) { throw 'Use -QwenLab with -ProbeOnly to keep the JNI build unchanged' }
+    $probeRunner = '#include "qwen_lab.h"' + "`n" + $probeRunner
+    $probeRunner = Replace-RunnerAnchor $probeRunner ': alm_(alm), a_(a), out_(out) {}' ': alm_(alm), a_(a), out_(out), qwen_(alm, a.stream_chunk_ms) {}'
+    $probeRunner = Replace-RunnerAnchor $probeRunner '    bool used_ = false;' @'
+    bool used_ = false;
+    animetts::QwenLabStream qwen_;
+'@
+    $probeRunner = Replace-RunnerAnchor $probeRunner '        const bool ok = final ? codec_audio_lm_stream_finish(alm_, &b) : codec_audio_lm_stream_poll(alm_, a_.stream_chunk_ms, &b);' @'
+        const bool ok = qwen_.enabled() ? qwen_.step(final, &b) :
+            (final ? codec_audio_lm_stream_finish(alm_, &b) : codec_audio_lm_stream_poll(alm_, a_.stream_chunk_ms, &b));
+        animetts::qwen_stages.decoder_ms += ms_since(t0);
+        if (b.n_samples > 0) ++animetts::qwen_stages.decode_windows;
+'@
+    $probeRunner = Replace-RunnerAnchor $probeRunner '        const bool go = b.n_samples == 0 || a_.on_audio(b.data, b.n_samples, b.sample_rate, out_->n_channels);' @'
+        const auto started_delivery = std::chrono::steady_clock::now();
+        const bool go = b.n_samples == 0 || a_.on_audio(b.data, b.n_samples, b.sample_rate, out_->n_channels);
+        if (b.n_samples > 0) animetts::qwen_stages.delivery_ms += ms_since(started_delivery);
+'@
+    $probeRunner = Replace-RunnerAnchor $probeRunner '        if (!codec_audio_lm_observe(alm, sample ? &tok : nullptr, h, &v)) return fail("observe");' @'
+        const auto started_heads = std::chrono::steady_clock::now();
+        if (!codec_audio_lm_observe(alm, sample ? &tok : nullptr, h, &v)) return fail("observe");
+'@
+    $probeRunner = Replace-RunnerAnchor $probeRunner '        if (v.frame_done) ++frames;' @'
+        animetts::qwen_stages.code_heads_ms += ms_since(started_heads);
+        if (v.frame_done) ++frames;
+'@
+    $probeRunner = Replace-RunnerAnchor $probeRunner '            ok = decode_tokens(lctx, {v.token >= 0 ? v.token : tok}, n_past, false);' @'
+            animetts::QwenTimer trace(animetts::qwen_stages.backbone_ms);
+            ok = decode_tokens(lctx, {v.token >= 0 ? v.token : tok}, n_past, false);
+'@
+    $probeRunner = Replace-RunnerAnchor $probeRunner '                std::memcpy(rows.data() + (size_t) q * c.n_embd, codec_audio_lm_next_embd(alm, q), (size_t) c.n_embd * sizeof(float));' @'
+                animetts::QwenTimer trace(animetts::qwen_stages.input_copy_ms);
+                std::memcpy(rows.data() + (size_t) q * c.n_embd, codec_audio_lm_next_embd(alm, q), (size_t) c.n_embd * sizeof(float));
+'@
+    $probeRunner = Replace-RunnerAnchor $probeRunner '            ok = decode_embd(lctx, rows.data(), c.n_embd, 1, n_seq, n_past);' @'
+            animetts::QwenTimer trace(animetts::qwen_stages.backbone_ms);
+            ok = decode_embd(lctx, rows.data(), c.n_embd, 1, n_seq, n_past);
+'@
+    $probeRunner = Replace-RunnerAnchor $probeRunner '    if (streaming) return so->finish();' @'
+    animetts::qwen_capture(alm);
+    if (streaming) return so->finish();
+'@
+    $flags += '-DANIMETTS_QWEN_LAB'
+}
 [IO.File]::WriteAllText("$out/tts_runner_probe.cpp", $probeRunner)
 & $clang @flags -DANIMETTS_RUNNER_PROFILE -c "$out/tts_runner_probe.cpp" -o "$out/tts_runner_probe.o"
 if ($LASTEXITCODE) { throw "Failed to compile profiled runner" }
@@ -123,7 +169,22 @@ if (!$ProbeOnly) {
     # Reuse the measured runner and preserve per-frame cancellation in the app.
     $loop = 'while (frames < max_frames) {'
     $guard = 'if (animetts_pocket_stopped()) { out->error = "Cancelled"; return false; }'
-    $adapted = 'extern "C" bool animetts_pocket_stopped();' + "`n" + (Replace-RunnerAnchor $androidRunner $loop "$loop $guard")
+    $adapted = @'
+#include "qwen_causal_stream.h"
+extern "C" bool animetts_pocket_stopped();
+extern "C" bool animetts_qwen_causal_enabled();
+'@ + "`n" + (Replace-RunnerAnchor $androidRunner $loop "$loop $guard")
+    $adapted = Replace-RunnerAnchor $adapted ': alm_(alm), a_(a), out_(out) {}' @'
+: alm_(alm), a_(a), out_(out), qwen_(alm, animetts_qwen_causal_enabled() ? 16 : 0) {}
+'@
+    $adapted = Replace-RunnerAnchor $adapted '    bool used_ = false;' @'
+    bool used_ = false;
+    animetts::QwenCausalStream qwen_;
+'@
+    $adapted = Replace-RunnerAnchor $adapted '        const bool ok = final ? codec_audio_lm_stream_finish(alm_, &b) : codec_audio_lm_stream_poll(alm_, a_.stream_chunk_ms, &b);' @'
+        const bool ok = qwen_.enabled() ? qwen_.step(final, &b) :
+            (final ? codec_audio_lm_stream_finish(alm_, &b) : codec_audio_lm_stream_poll(alm_, a_.stream_chunk_ms, &b));
+'@
     [IO.File]::WriteAllText("$out/tts_runner_android.cpp", $adapted)
     & $clang @flags -c "$out/tts_runner_android.cpp" -o "$out/tts_runner_android.o"
     if ($LASTEXITCODE) { throw "Failed to compile cancellable runner" }
