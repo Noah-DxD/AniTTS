@@ -30,6 +30,8 @@ Each graph resolves its own adjacent `.onnx.data` basename. Slow prefill and slo
 
 The optional stateful CPU decoder uses the same acoustic codes and callback boundaries. Its attention and vocoder graphs accept only new frames and the retained state. State resets at segment boundaries. The exported whole-prefix decoder remains the default. [Incremental graphs](FISH-DECODER-ASSETS.md) · [Galaxy comparison](V0.7-FISH-ACCELERATION.md)
 
+The optional shared-KV transformer uses the original `slow_prefill` graph and the same absolute positions and cache layout. The slow single-step graph accepts capacity-sized `[1,8,bucket,128]` K/V inputs with matching pinned outputs. The valid length is derived from the absolute position. Each append mutates only the new slot. Capacity grows in 64-position buckets with a valid-prefix copy. The mapped state is scoped to the current segment and never modifies a cached reference prefill. The fast transformer and acoustic code sampling are shared with the original path. [Parity checks and operator profile](V0.8-TRANSFORMER-ACCELERATION.md)
+
 ## Reference KV reuse
 
 The first synthesis for a voice uses regular parallel prefill. A subsequent short request can build or reuse the reference-only slow KV tensors. The key is an exact comparison of packed transcript and codebook columns, including the final speaker marker. When this key changes the previous cache is closed. Each target text token goes into row zero with its actual position after the prefix and zero-filled acoustic rows. Work on the target owns separate growing results. Only the reference-only prefill result is retained.

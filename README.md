@@ -15,7 +15,7 @@ Screenshots show a clean Android emulator with the app's example text.
 - Checksummed, resumable model downloads and offline directory or ZIP import.
 - Per-engine voice conditioning, completed-utterance caching, CPU controls and an opt-in offline backup engine.
 - Optional preparation of exact Japanese navigation phrases for replay with the selected voice.
-- Optional stateful Fish Audio decoding on CPU, using the existing S1-mini INT8 pack.
+- Optional shared-KV Fish transformer, stateful Fish decoder and causal Qwen stream on CPU, using the existing model packs.
 - Progressive PCM output for single-segment Pocket Japanese Q8 requests.
 - Saved cold and warm comparisons with reference and generated audio playback, listening ratings, WAV and ZIP export, and device measurements.
 
@@ -33,7 +33,7 @@ All listed engines use CPU inference. The language column describes the app's ex
 
 ## Install the app and a model
 
-1. On an **ARM64 device running Android 10 or later**, download `AniTTS-v0.7.0-arm64-v8a.apk` and `SHA256SUMS.txt`. On Windows use `Get-FileHash .\AniTTS-v0.7.0-arm64-v8a.apk -Algorithm SHA256` to compare the hash. On Linux run `sha256sum -c SHA256SUMS.txt` beside both downloaded files. Open the APK on the device or use `adb install -r AniTTS-v0.7.0-arm64-v8a.apk`. [v0.7.0 download](https://github.com/Noah-DxD/AniTTS/releases/tag/v0.7.0)
+1. On an **ARM64 device running Android 10 or later**, download `AniTTS-v0.8.0-arm64-v8a.apk` and `SHA256SUMS.txt`. On Windows use `Get-FileHash .\AniTTS-v0.8.0-arm64-v8a.apk -Algorithm SHA256` to compare the hash. On Linux run `sha256sum -c SHA256SUMS.txt` beside both downloaded files. Open the APK on the device or use `adb install -r AniTTS-v0.8.0-arm64-v8a.apk`. [v0.8.0 download](https://github.com/Noah-DxD/AniTTS/releases/tag/v0.8.0)
 2. In **Anime Voice → Models**, tap the model name, pick a pack and choose **Download or resume**. Allow room for installation staging and the completed pack. When installation completes, select the engine under **Settings → AI engine**.
 3. For an offline install, place the exact files for one pack in a single folder or a flat ZIP. Keep ONNX sidecars beside their graphs. Copy the folder or ZIP to the phone and use **Import local directory** or **Import local ZIP** for that pack. The app checks pinned filenames, sizes and SHA-256 digests. [Fish INT8 files](https://huggingface.co/crobs808/voicex-s1mini-onnx/tree/d4190d8a5741586f4e4253ff358e8d5e90c33bb5/int8) · [Pocket Q8 and BF16 files](https://huggingface.co/BricksDisplay/Pocket-TTS-ja-GGUF/tree/91b310ef9615d6ae585b38ef67a9e9e9a0f0a42d) · [Qwen GGUF files](https://huggingface.co/BricksDisplay/Qwen3-TTS-12Hz-0.6B-GGUF/tree/9e8a80cfb3b3ecf273e3f4f6ae6f634c88d5787b)
 
@@ -53,9 +53,10 @@ Profile ZIPs can contain the source recording, transcript, picture and condition
 
 Open **Home → Android TTS settings** and select **Anime Voice** as the preferred engine. On Samsung, the system path is usually **Settings → General management → Text-to-speech output → Preferred engine**. In the client app, select its Android or system TTS option and a locale exposed by your active engine. Clients that play their own recordings or use their own speech service must offer Android TTS integration to use Anime Voice.
 
-## Try the stateful Fish decoder
+## Try the experimental CPU modes
 
-With Fish Audio selected, open **Settings → AI engine → Fish decoder** and choose **Stateful CPU decoder (experimental)**. The app uses the installed Fish model and existing voice conditioning. The decoder carries attention, causal convolution and overlap state between chunks, so each call decodes only newly generated acoustic frames. Android TTS and in-app speech use the selected decoder. Generated-audio and prepared-phrase caches are separate for each decoder. Choose **Original CPU decoder**, the default, to return to the original path. [v0.7 Fish acceleration report](docs/V0.7-FISH-ACCELERATION.md) · [Graph deployment and reproducibility](docs/FISH-DECODER-ASSETS.md)
+- Select Fish Audio, then choose **Settings → AI engine → Fish transformer → Shared KV CPU transformer (experimental)**. You can independently select **Fish decoder → Stateful CPU decoder (experimental)**. Both use the installed S1-mini INT8 pack and existing voice conditioning. The matched Japanese benchmarks recommend combining them when total generation time is the priority. [Fish benchmarks and methods](docs/V0.8-TRANSFORMER-ACCELERATION.md)
+- Select Qwen, then choose **Settings → AI engine → Qwen streaming → Causal CPU stream (experimental)**. It starts decoding after four frames and reduces repeated waveform work later in the request. The original modes are the defaults. Android TTS, previews and comparisons use the selected mode. Prepared phrases and generated audio have separate cache identities for each mode. [Qwen decoder measurements](docs/QWEN-V08-DECODER.md)
 
 ## Prepare Japanese navigation phrases
 
@@ -69,21 +70,18 @@ Open **Test → Benchmark installed engines**, choose a prompt and run the compa
 
 Play the original reference and the generated clips, then optionally rate speaker resemblance, naturalness, Japanese pronunciation and expression. Each saved result keeps first PCM, total inference time, speed relative to playback, peak process memory, and available battery and thermal readings. Comparisons also record model load, conditioning, PCM block count and an estimate of whether callbacks can sustain immediate playback. Fish comparisons record the decoder configuration and per-graph timings in the exported manifest. Export a single WAV or a ZIP with the original reference, generated WAVs, measurements and ratings through the Android file picker. The ZIP includes private voice material and the prompt. Share it only with permission.
 
-## Galaxy S25 Ultra baseline
+## Galaxy S25 Ultra results
 
-In v0.7, the optional stateful Fish decoder reduced median warm synthesis from 40.385 to 34.809 s on the matched navigation benchmark. First PCM increased from 3.405 to 3.649 s. The two modes matched within one PCM16 count, and the original stays the default. [v0.7 Fish measurements](docs/V0.7-FISH-ACCELERATION.md)
+The paired Japanese navigation comparisons bypassed generated-audio caching. Warm values are medians of three runs. First PCM measures delivery to the callback. RTF is synthesis time divided by audio duration.
 
-The v0.6 verification ran on the Galaxy CPU with the same Japanese navigation prompt, full reference and seed for each engine. Cold opens an unloaded engine and prepares the reference, which can include first-time conditioning. Warm reuses the loaded engine and prepared voice. Both passes bypass cached utterances and fallback. First PCM measures delivery to the synthesis callback. RTF is synthesis time divided by audio duration.
+| Engine and mode | Warm first PCM | Warm synthesis | Warm RTF |
+| --- | ---: | ---: | ---: |
+| Fish original transformer + stateful DAC | 3.528 s | 34.364 s | 8.04 |
+| Fish shared KV + stateful DAC | 2.935 s | 14.794 s | 3.46 |
+| Qwen original stream | 2.955 s | 30.681 s | 6.85 |
+| Qwen causal stream | 2.242 s | 24.114 s | 5.38 |
 
-| Engine | Cold / warm first PCM | Warm synthesis | Warm RTF | Peak process PSS |
-| --- | ---: | ---: | ---: | ---: |
-| Fish S1-mini INT8 | 10.498 / 4.184 s | 43.745 s | 10.24 | 3.11 GiB |
-| Pocket Japanese Q8 | 0.631 / 0.230 s | 3.853 s | 0.76 | 0.60 GiB |
-| Pocket Japanese BF16 | 12.100 / 9.521 s | 9.523 s | 1.92 | 0.61 GiB |
-| Pocket Q8 + BF16 codec | 13.140 / 4.046 s | 4.048 s | 0.82 | 1.20 GiB |
-| Qwen3-TTS 0.6B GGUF | 6.774 / 3.445 s | 33.420 s | 7.46 | 2.60 GiB |
-
-The eight WAVs from existing engines matched their v0.5 counterparts byte for byte. The mixed pack scored 0.7682 speaker cosine, compared with 0.7052 for Q8 and 0.7786 for full BF16 in this app test. One prepared Fish phrase reached first PCM in 9 ms through an external Android client in airplane mode. Audible startup depends on the client and device buffering. [v0.7 Fish acceleration report](docs/V0.7-FISH-ACCELERATION.md) · [v0.6 benchmark report](docs/V0.6-HARDWARE-ACCELERATION.md) · [v0.5 measurements](docs/V0.5-HIGH-QUALITY-ENGINES.md)
+The project owner's listening assessment favors Fish for naturalness and Qwen as a second choice. The three Pocket configurations sounded robotic to that listener. This feedback reflects the chosen voices and samples. [Full v0.8 benchmarks and listening context](docs/V0.8-TRANSFORMER-ACCELERATION.md) · [Earlier five-engine measurements](docs/V0.6-HARDWARE-ACCELERATION.md)
 
 ## Experimental research
 
@@ -105,7 +103,7 @@ Android clients bind to `AnimeTtsService`. The shared runtime serializes request
 
 ## Known limitations
 
-- First generation can take several seconds to start. The original Fish decoder, Pocket BF16 and Qwen exceeded real-time synthesis on the matched v0.6 Galaxy tests. Incremental Fish decoding addresses repeated waveform computation. Transformer latency and playback continuity remain separate limits. Confirm pronunciation and timing on your own device before relying on output for navigation or other time-sensitive prompts.
+- First generation can take several seconds to start. Even the faster Fish and Qwen modes can exhaust buffered PCM on the tested navigation prompts. Confirm pronunciation and timing on your own device before relying on output for navigation or other time-sensitive prompts.
 - Pronunciation, intelligibility, and speaker resemblance vary with the voice, text and backend. The current tests cover a small Japanese prompt set. English and Dutch are exposed by Fish and lack equivalent benchmark coverage here.
 - The release targets ARM64. The x86-64 emulator build is for development and provides the Fish backend only.
 - Integrated inference uses the CPU. Verified HTP results apply to the standalone test components. Broader device coverage and formal human listening tests are still open.

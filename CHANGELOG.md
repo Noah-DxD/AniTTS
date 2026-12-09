@@ -2,6 +2,13 @@
 
 This history records public releases and earlier development milestones.
 
+## [0.8.0] - 2026-12-09
+
+- Add an experimental Fish slow transformer with shared, bucketed KV state on CPU. It combines with either Fish decoder. On the matched Galaxy stateful-DAC test, warm slow decode fell from 22.265 to 2.480 s and total synthesis from 34.364 to 14.794 s. The paired WAVs were byte-identical.
+- Add an experimental Qwen causal stream. On the matched Galaxy app test, warm synthesis fell from 30.681 to 24.114 s and first PCM from 2.955 to 2.242 s. The native test preserved generated acoustic codes. PCM differed slightly with the new chunk boundaries.
+- Handle a synthesis worker that exits without a terminal event and a cancellation race at the event queue. Debug-only live traces record stage and callback progress without recording request text or audio.
+- Record process CPU time in new benchmark exports. All ten default-mode regression WAVs for the five model packs matched v0.7 byte for byte. [v0.8 benchmark report](docs/V0.8-TRANSFORMER-ACCELERATION.md)
+
 ## [0.7.0] - 2026-12-04
 
 ### Added
@@ -108,6 +115,7 @@ This history records public releases and earlier development milestones.
 - Established the Fish S1-mini INT8 CPU baseline with a standalone ARM64 build, local voice conditioning and Android system TTS.
 - Set up the model and profile storage layout used by later builds. [Fish inference](docs/INFERENCE.md)
 
+[0.8.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.5.0

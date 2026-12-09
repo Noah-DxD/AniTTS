@@ -27,6 +27,8 @@ The cancellation in this run exposed a race in the initial worker-exit guard. An
 
 The partial-PCM timeout observed in v0.7 did not recur in this set. The cause of that incident remains unknown. The tests establish that a completed worker cannot leave the consumer waiting for an event and that expected cancellation takes precedence. An active native call or a blocked client callback would present a different trace pattern. [v0.7 device observations](V0.7-FISH-ACCELERATION.md#android-system-tts-and-cancellation)
 
+The final build also passed the airplane-mode cancellation check with both shared KV and the stateful DAC enabled. The client received 32,768 bytes before requesting stop and got `onStop` 1 ms later. The trace reported no failure and agreed on produced and accepted PCM. Two uncached requests completed during recovery, and a third completed after process restart. The 44.1 kHz WAVs were checked locally. The previous network and engine settings were restored.
+
 ## Reproduce on a prepared debug device
 
 Use the debug APK, instrumentation APK and independent probe from the [build guide](BUILD.md). Install the Fish model and two authorized local voices. Record the current engine, decoder, transformer, airplane and Wi-Fi settings so they can be restored. For the documented baseline, choose Fish Audio, the stateful DAC and the original transformer. Put the device into airplane mode and turn Wi-Fi off.
