@@ -2,6 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
     <application android:label="@string/app_name" android:icon="@drawable/ic_voice"
         android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/AppTheme">
@@ -30,5 +31,9 @@
             <meta-data android:name="android.speech.tts" android:resource="@xml/tts_engine" />
         </service>
         <service android:name=".ui.ModelTransfer" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".ui.NavigationPreparationService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-started offline synthesis of navigation voice packs. Cancellable and preempted by live TTS." />
+        </service>
     </application>
 </manifest>

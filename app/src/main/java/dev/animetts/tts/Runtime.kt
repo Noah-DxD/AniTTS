@@ -15,6 +15,7 @@ import dev.animetts.storage.ModelManager
 import dev.animetts.storage.ProfileStore
 import dev.animetts.storage.VoiceProfile
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Callable
@@ -25,14 +26,19 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
-internal class Job(val trace: LiveSynthesisTrace? = null, val bypassCache: Boolean = false) {
+internal class Job(
+    val trace: LiveSynthesisTrace? = null, val bypassCache: Boolean = false,
+    val skipWholeNavigation: Boolean = false, val navigationPreview: Boolean = false
+) {
     val stopped = AtomicBoolean(false)
     val inferenceStopped = AtomicBoolean(false)
+    var navigationDynamicMs = 0L
+        internal set
 }
 
 internal class Runtime private constructor(val context: Context) {
     companion object {
-        private const val PREPARED_LIMIT = 64L * 1024 * 1024
+        private const val MIB = 1024L * 1024
         @Volatile private var instance: Runtime? = null
         fun get(context: Context): Runtime = instance ?: synchronized(this) {
             instance ?: Runtime(context.applicationContext).also { instance = it }
@@ -52,6 +58,8 @@ internal class Runtime private constructor(val context: Context) {
     private val requestSubmission = Any()
     private val cache = AudioCache(File(context.cacheDir, "speech"))
     private val navigationCache = AudioCache(File(context.noBackupFilesDir, "navigation-phrases"))
+    private val navigationClips = NavigationClipStore(File(context.noBackupFilesDir, "navigation-clips"))
+    private val navigationHits = linkedMapOf<String, Long>()
     private val log = File(context.filesDir, "performance.log")
     private var engine: InferenceBackend? = null
     private var threadCount = 0
@@ -72,6 +80,8 @@ internal class Runtime private constructor(val context: Context) {
         class End(val source: String) : Event
         class Failed(val cause: Exception) : Event
     }
+
+    private class NavigationClipLimit : RuntimeException()
 
     fun cancel(job: Job) { job.stopped.set(true); cancelInference(job) }
     private fun cancelInference(job: Job) {
@@ -126,6 +136,8 @@ internal class Runtime private constructor(val context: Context) {
 
     fun selectFishTransformer(shared: Boolean) = selectComputeOption(BackendId.FISH, "sharedFish", prefs.sharedFish, shared)
 
+    fun selectFishArena(arena: Boolean) = selectComputeOption(BackendId.FISH, "arenaFish", prefs.arenaFish, arena)
+
     fun selectQwenCausal(causal: Boolean) = selectComputeOption(BackendId.QWEN, "causalQwen", prefs.causalQwen, causal)
 
     private fun selectComputeOption(id: BackendId, key: String, previous: Boolean, enabled: Boolean) {
@@ -144,7 +156,8 @@ internal class Runtime private constructor(val context: Context) {
         if (backend == id && prefs.preload) preload()
     }
 
-    private fun modeFor(id: BackendId) = ComputeMode(prefs.statefulFish, prefs.sharedFish, prefs.causalQwen).forBackend(id)
+    private fun modeFor(id: BackendId) =
+        ComputeMode(prefs.statefulFish, prefs.sharedFish, prefs.causalQwen, prefs.arenaFish).forBackend(id)
 
     fun preload() {
         val job = Job()
@@ -189,14 +202,15 @@ internal class Runtime private constructor(val context: Context) {
 
     fun startBenchmark(
         text: String, profileId: String, engines: Set<BackendId>? = null, statefulFish: Boolean = prefs.statefulFish,
-        warmRepetitions: Int = 1, sharedFish: Boolean = prefs.sharedFish, causalQwen: Boolean = prefs.causalQwen
+        warmRepetitions: Int = 1, sharedFish: Boolean = prefs.sharedFish, causalQwen: Boolean = prefs.causalQwen,
+        arenaFish: Boolean = prefs.arenaFish
     ) {
         val profile = requireNotNull(profiles.list().firstOrNull { it.id == profileId }) { "Choose a voice profile" }
         require(text.isNotBlank()) { "Choose a sentence" }
         require(warmRepetitions in 1..3)
         val installed = BackendId.entries.filter { model(it).ready }
         require(engines == null || installed.containsAll(engines)) { "Install the requested comparison engines first" }
-        val mode = ComputeMode(statefulFish, sharedFish, causalQwen)
+        val mode = ComputeMode(statefulFish, sharedFish, causalQwen, arenaFish)
         val targets = installed.filter { engines == null || it in engines }.map {
             BackendBenchmark.Target(it, model(it).totalBytes, model(it).revision, it.synthesisCacheKey(mode))
         }
@@ -260,10 +274,38 @@ internal class Runtime private constructor(val context: Context) {
         profiles.delete(id)
         cache.forget(id)
         navigationCache.forget(id)
+        navigationClips.clear(profileId = id)
     }.get() }
     fun trimCache() { worker.execute { cache.trim(prefs.cacheMb * 1048576L) } }
     fun clearCache() { worker.submit { cache.trim(0) }.get() }
-    fun clearPreparedNavigation() { worker.submit { navigationCache.trim(0) }.get() }
+    fun clearPreparedNavigation() { worker.submit {
+        navigationCache.trim(0)
+        navigationClips.clear(kind = NavigationClipStore.Kind.PREPARED)
+    }.get() }
+
+    fun trimLearnedNavigation() { worker.execute { navigationClips.trimLearned(prefs.learnedNavigationMb * MIB) } }
+    fun clearLearnedNavigation(profileId: String, category: String? = null) { worker.submit {
+        navigationClips.clear(NavigationClipStore.Kind.LEARNED, profileId, category)
+    }.get() }
+    fun namedNavigation(profileId: String) = navigationClips.entries(profileId)
+        .filter { it.key.context != NavigationSynthesis.FIXED_CONTEXT }
+    fun deleteNavigationClip(entry: NavigationClipStore.Entry) { worker.submit { navigationClips.remove(entry) }.get() }
+    fun listenToNavigationClip(entry: NavigationClipStore.Entry): File {
+        val pcm = requireNotNull(navigationClips.readEntry(entry)) { "This clip is no longer available" }
+        val wave = File.createTempFile("navigation-preview-", ".wav", context.cacheDir)
+        try {
+            writePcm16Wave(wave, pcm, entry.key.identity.sampleRate)
+            return wave
+        } catch (e: Exception) {
+            wave.delete()
+            throw e
+        }
+    }
+    fun approveNavigationClip(entry: NavigationClipStore.Entry) { worker.submit {
+        check(navigationClips.markReviewed(entry)) { "The clip changed. Listen to the current clip first." }
+    }.get() }
+    fun navigationStorage(profileId: String?) = navigationCache.size(profileId) to navigationClips.stats(profileId)
+    @Synchronized fun navigationHitCounts() = navigationHits.toMap()
 
     private fun settingsFor(profile: VoiceProfile) = GenerationSettings(
         temperature = profile.settings.optDouble("temperature", prefs.temperature.toDouble()).toFloat().coerceIn(0.1f, 1.5f),
@@ -276,6 +318,26 @@ internal class Runtime private constructor(val context: Context) {
     ) = arrayOf(selected.synthesisCacheKey(mode), profile.audioHash, profile.transcript, text, locale.toLanguageTag(),
         speed.toString(), settings.toString(), profile.settings.toString())
 
+    private fun navigationIdentity(
+        selected: BackendId, profile: VoiceProfile, locale: Locale, speed: Int,
+        settings: GenerationSettings, mode: ComputeMode
+    ) = NavigationClipStore.Identity(
+        profile.id, NavigationClipStore.referenceIdentity(profile.audioHash, profile.transcript),
+        selected.name, model(selected).revision, selected.synthesisCacheKey(mode), locale.toLanguageTag(),
+        speed, 100, selected.sampleRate, settings.toString()
+    )
+
+    private fun navigationKey(identity: NavigationClipStore.Identity, segment: NavigationSegment) =
+        NavigationClipStore.Key(identity, segment.text, when (segment) {
+            is NavigationSegment.Fixed -> NavigationSynthesis.FIXED_CONTEXT
+            is NavigationSegment.Dynamic -> segment.context
+        })
+
+    private fun preparedPhrase(
+        selected: BackendId, profile: VoiceProfile, text: String, locale: Locale, speed: Int,
+        settings: GenerationSettings, mode: ComputeMode
+    ) = navigationCache.path(profile.id, model(selected).revision, *cacheFields(selected, profile, text, locale, speed, settings, mode))
+
     private fun synthesizePcm(
         model: InferenceBackend, text: String, voice: VoiceCondition, settings: GenerationSettings, speed: Int,
         cancelled: () -> Boolean, output: (ByteArray) -> Unit
@@ -286,46 +348,114 @@ internal class Runtime private constructor(val context: Context) {
     }
 
     /** Run explicit prep on the same worker as inference. A live request can interrupt it. */
-    fun prepareNavigation(job: Job, text: String, speed: Int, progress: (Int, Int) -> Unit): Int {
-        val phrases = text.lineSequence().filter(String::isNotBlank).distinct().toList()
-        require(phrases.isNotEmpty()) { "Enter at least one Japanese phrase" }
-        require(phrases.all { it.length <= TextToSpeech.getMaxSpeechInputLength() }) { "A phrase is too long for Android TTS" }
+    fun prepareNavigation(job: Job, text: String, speed: Int, progress: (Int, Int) -> Unit): Int =
+        prepareNavigationPack(job, text.lineSequence().filter(String::isNotBlank)
+            .map { NavigationPreparationItem(it) }.toList(), speed) { progress(it.checked, it.total) }
+
+    fun navigationPreparationScope(speed: Int, locale: Locale = Locale.JAPAN): String {
         val selected = backend
+        val profile = requireNotNull(profiles.active()) { "Create and activate a voice profile first" }
+        val identity = navigationIdentity(selected, profile, locale, speed, settingsFor(profile), modeFor(selected))
+        return NavigationClipStore.referenceIdentity(identity.referenceId, identity.toString())
+    }
+
+    fun prepareNavigationPack(
+        job: Job, requested: List<NavigationPreparationItem>, speed: Int, expectedScope: String? = null,
+        locale: Locale = Locale.JAPAN,
+        progress: (NavigationPreparationProgress) -> Unit
+    ): Int {
+        val phrases = requested.distinctBy { it.text to it.context }
+        require(phrases.size in 1..600) { "Choose between 1 and 600 phrases" }
+        require(phrases.all { it.text.isNotBlank() && it.text.length <= TextToSpeech.getMaxSpeechInputLength() }) {
+            "A phrase is empty or too long for Android TTS"
+        }
+        require(speed in 25..400) { "Unsupported speaking rate" }
+        val selected = backend
+        require(supports(locale, selected) && (locale == Locale.JAPAN || phrases.all { it.context == null })) {
+            "The selected language does not support these navigation clips"
+        }
         val mode = modeFor(selected)
         val pack = model(selected)
         check(pack.ready) { "Install ${selected.label} first" }
         val profile = requireNotNull(profiles.active()) { "Create and activate a voice profile first" }
         val settings = settingsFor(profile)
+        val identity = navigationIdentity(selected, profile, locale, speed, settings, mode)
+        val scope = NavigationClipStore.referenceIdentity(identity.referenceId, identity.toString())
+        check(expectedScope == null || scope == expectedScope) { "Select the original voice, engine and settings to resume" }
         val work = Callable {
             synchronized(this) { owner = job }
             val cancelled = job.inferenceStopped::get
             fun checkActive() {
-                if (cancelled() || selected != backend || mode != modeFor(selected)) {
+                if (cancelled() || navigationPreparationScope(speed, locale) != scope) {
                     throw CancellationException("Navigation preparation stopped")
                 }
             }
             try {
                 checkActive()
-                navigationCache.trim(PREPARED_LIMIT)
+                navigationCache.discardPartialWrites()
                 val model by lazy { open(selected, mode = mode) }
                 val voice by lazy { model.prepare(profile, profiles, cancelled) }
-                val paths = phrases.map { phrase ->
-                    val fields = cacheFields(selected, profile, phrase, Locale.JAPAN, speed, settings, mode)
-                    navigationCache.path(profile.id, pack.revision, *fields)
-                }
-                for ((i, phrase) in phrases.withIndex()) {
+                var preparation = NavigationPreparationProgress(total = phrases.size)
+                var exactBytes = navigationCache.size().second
+                val preparedKind = NavigationClipStore.Kind.PREPARED
+                progress(preparation)
+                for (phrase in phrases) {
                     checkActive()
-                    progress(i, phrases.size)
-                    val path = paths[i]
-                    if (navigationCache.contains(path)) continue
-                    checkActive()
-                    navigationCache.generate(path, PREPARED_LIMIT, {}) { output ->
-                        synthesizePcm(model, phrase, voice, settings, speed, cancelled, output)
+                    val remaining = prefs.preparedNavigationMb * MIB - exactBytes - navigationClips.stats().preparedBytes
+                    val start = SystemClock.elapsedRealtime()
+                    val deadline = start + if (phrase.context == null) 90_000 else 45_000
+                    val timedOut = { SystemClock.elapsedRealtime() >= deadline }
+                    val stopClip = { cancelled() || timedOut() }
+                    var written = 0L
+                    var skipped = false
+                    try {
+                        if (phrase.context == null) {
+                            val path = preparedPhrase(selected, profile, phrase.text, locale, speed, settings, mode)
+                            if (!navigationCache.contains(path)) {
+                                check(remaining > 0) { "Prepared navigation storage is full" }
+                                navigationCache.generate(path, remaining, {}, evict = false) { output ->
+                                    var bytes = 0L
+                                    synthesizePcm(model, phrase.text, voice, settings, speed, stopClip) { pcm ->
+                                        bytes += pcm.size
+                                        if (bytes > selected.sampleRate * 2L * 30) throw NavigationClipLimit()
+                                        output(pcm)
+                                    }
+                                    checkActive()
+                                    if (timedOut()) throw NavigationClipLimit()
+                                }
+                                check(navigationCache.contains(path)) { "Could not save prepared speech within the storage limit" }
+                                written = path.length()
+                                exactBytes += written
+                            }
+                        } else {
+                            val key = NavigationClipStore.Key(identity, phrase.text, phrase.context)
+                            if (navigationClips.contains(key, preparedKind)) {
+                                preparation = preparation.checked()
+                                progress(preparation)
+                                continue
+                            }
+                            check(remaining > 0) { "Prepared navigation storage is full" }
+                            val pcm = NavigationSynthesis.capture(selected.sampleRate, stopClip) {
+                                synthesizePcm(model, phrase.text, voice, settings, speed, stopClip, it)
+                            } ?: throw NavigationClipLimit()
+                            checkActive()
+                            if (timedOut()) throw NavigationClipLimit()
+                            check(navigationClips.put(key, preparedKind, pcm, prefs.preparedNavigationMb * MIB - exactBytes,
+                                phrase.category, phrase.label, cancelled)) { "Could not save the prepared navigation clip" }
+                            written = pcm.size.toLong()
+                        }
+                    } catch (_: NavigationClipLimit) {
                         checkActive()
+                        skipped = true
+                    } catch (error: CancellationException) {
+                        checkActive()
+                        if (!timedOut()) throw error
+                        skipped = true
                     }
-                    check(navigationCache.contains(path)) { "Could not save prepared speech" }
+                    preparation = preparation.checked(if (written > 0) SystemClock.elapsedRealtime() - start else 0, written, skipped)
+                    progress(preparation)
                 }
-                paths.count(navigationCache::contains)
+                preparation.checked - preparation.skipped
             } finally {
                 synchronized(this) { if (owner === job) owner = null }
             }
@@ -347,13 +477,16 @@ internal class Runtime private constructor(val context: Context) {
     @Synchronized fun clearLogs() { log.delete() }
     @Synchronized private fun record(source: String, first: Long, total: Long) {
         lastStats = "$source · first PCM ${first} ms · total ${total} ms"
+        if (source == "Prepared navigation" || source.startsWith("Navigation ")) {
+            navigationHits[source] = navigationHits.getOrDefault(source, 0) + 1
+        }
         if (prefs.logging) runCatching {
             if (log.length() > 128 * 1024) log.delete()
             log.appendText("${System.currentTimeMillis()}\t$source\t$first\t$total\n")
         }
     }
     fun run(job: Job, text: String, id: String?, locale: Locale, speed: Int, fallbackAllowed: Boolean,
-            overrideSettings: GenerationSettings?, sink: AudioSink) {
+            overrideSettings: GenerationSettings?, pitch: Int = 100, sink: AudioSink) {
         require(text.isNotBlank())
         val trace = job.trace
         trace?.consumer("preempting-background-work")
@@ -398,32 +531,100 @@ internal class Runtime private constructor(val context: Context) {
                 val fields = cacheFields(selected, profile, text, locale, speed, settings, mode)
                 val path = cache.path(profile.id, *fields)
                 val prepared = navigationCache.path(profile.id, model(selected).revision, *fields)
-                val limit = if (job.bypassCache) 0L else prefs.cacheMb * 1048576L
+                val limit = if (job.bypassCache || job.skipWholeNavigation) 0L else prefs.cacheMb * MIB
                 val emit = { bytes: ByteArray -> if (bytes.isNotEmpty()) push(Event.Audio(bytes)) }
+                val cancelled = job.inferenceStopped::get
                 trace?.worker("cache-lookup")
-                if (!job.bypassCache && navigationCache.replay(prepared, emit)) push(Event.End("Prepared navigation"))
-                else if (limit > 0 && cache.replay(path, emit)) push(Event.End("Audio cache"))
-                else {
+                if (!job.bypassCache && !job.skipWholeNavigation) {
+                    if (pitch == 100 && navigationCache.replay(prepared, emit)) {
+                        push(Event.End("Prepared navigation"))
+                        return@Runnable
+                    }
+                    if (limit > 0 && cache.replay(path, emit)) {
+                        push(Event.End("Audio cache"))
+                        return@Runnable
+                    }
+                }
+
+                val instruction = if (!job.bypassCache && prefs.hybridNavigation && locale.language == "ja"
+                    && pitch == 100 && speed in 25..400 && (selected == BackendId.FISH || selected == BackendId.QWEN)) {
+                    NavigationText.parse(text)
+                } else null
+                val model by lazy {
                     trace?.worker("opening-model")
-                    val model = open(selected, mode = mode)
-                    val cancelled = { job.inferenceStopped.get() }
                     if (cancelled()) throw CancellationException()
+                    open(selected, mode = mode)
+                }
+                val reference by lazy {
+                    trace?.worker("conditioning")
+                    model.prepare(profile, profiles, cancelled)
+                }
+                fun generate(input: String, output: (ByteArray) -> Unit, stopped: () -> Boolean = cancelled) {
+                    val activeModel = model
                     val tracedFish = trace?.let { activeTrace ->
-                        (model as? FishBackend)?.apply { observeNativeStage(activeTrace::native) }
+                        (activeModel as? FishBackend)?.apply { observeNativeStage(activeTrace::native) }
                     }
                     try {
-                        trace?.worker("conditioning")
-                        val reference = model.prepare(profile, profiles, cancelled)
+                        val voice = reference
                         trace?.worker("generating")
-                        cache.generate(path, limit, emit) { output ->
-                            synthesizePcm(model, text, reference, settings, speed, cancelled, output)
-                            trace?.worker("finalizing-audio")
-                        }
-                    } finally {
-                        tracedFish?.observeNativeStage(null)
-                    }
-                    push(Event.End(model.provider))
+                        synthesizePcm(activeModel, input, voice, settings, speed, stopped, output)
+                        trace?.worker("finalizing-audio")
+                    } finally { tracedFish?.observeNativeStage(null) }
                 }
+                if (instruction != null) {
+                    val replayed = !job.skipWholeNavigation && instruction.text != text && navigationCache.replay(
+                        preparedPhrase(selected, profile, instruction.text, locale, speed, settings, mode), emit
+                    )
+                    if (replayed) {
+                        push(Event.End("Navigation prepared template"))
+                        return@Runnable
+                    }
+                    val identity = navigationIdentity(selected, profile, locale, speed, settings, mode)
+                    val learnedLimit = prefs.learnedNavigationMb * MIB
+                    val assembled = NavigationSynthesis.assemble(instruction, selected.sampleRate,
+                        job.navigationPreview && prefs.generateNavigationClips,
+                        cancelled, lookup = { segment ->
+                            val key = navigationKey(identity, segment)
+                            navigationClips.read(key, requireReviewed = segment is NavigationSegment.Dynamic && !job.navigationPreview)
+                                ?: if (segment is NavigationSegment.Fixed) {
+                                val exact = preparedPhrase(selected, profile, segment.text, locale, speed, settings, mode)
+                                try {
+                                    if (navigationCache.contains(exact) &&
+                                        exact.length() <= selected.sampleRate * 2L * NavigationSynthesis.MAX_CLIP_SECONDS) {
+                                        exact.readBytes()
+                                    } else null
+                                } catch (_: IOException) { null }
+                            } else null
+                        }, generate = { segment ->
+                            val dynamicStart = SystemClock.elapsedRealtime()
+                            val stopClip = { cancelled() || SystemClock.elapsedRealtime() - dynamicStart >= 30_000 }
+                            try {
+                                NavigationSynthesis.capture(selected.sampleRate, stopClip) { generate(segment.text, it, stopClip) }
+                            } catch (e: CancellationException) {
+                                if (cancelled()) throw e else null
+                            } catch (_: Exception) { null }
+                            finally { job.navigationDynamicMs += SystemClock.elapsedRealtime() - dynamicStart }
+                        }, remember = { segment, pcm ->
+                            if (learnedLimit > 0) navigationClips.put(navigationKey(identity, segment),
+                                NavigationClipStore.Kind.LEARNED, pcm, learnedLimit,
+                                segment.context.substringBefore('/'), segment.name, cancelled)
+                        })
+                    if (assembled != null) {
+                        for (offset in assembled.pcm.indices step 8192) {
+                            if (cancelled()) throw CancellationException()
+                            emit(assembled.pcm.copyOfRange(offset, minOf(offset + 8192, assembled.pcm.size)))
+                        }
+                        val source = when {
+                            assembled.generated > 0 -> "Navigation generated name"
+                            instruction.segments.any { it is NavigationSegment.Dynamic } -> "Navigation cached name"
+                            else -> "Navigation cached clips"
+                        }
+                        push(Event.End(source))
+                        return@Runnable
+                    }
+                }
+                cache.generate(path, limit, emit) { generate(text, it) }
+                push(Event.End(if (instruction != null) "Navigation full synthesis" else model.provider))
             } catch (e: Exception) {
                 fail(e)
             } catch (e: OutOfMemoryError) {
@@ -482,6 +683,7 @@ internal class Runtime private constructor(val context: Context) {
                 OfflineFallback.synthesize(context, requireNotNull(target), locale, text, speed, job.stopped::get, ::deliver)
                 source = "Offline fallback"
             }
+            trace?.completed(source)
             record(source, requireNotNull(window.firstMs), SystemClock.elapsedRealtime() - start)
         } finally {
             trace?.consumer("cleaning-worker")

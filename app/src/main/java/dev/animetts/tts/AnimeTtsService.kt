@@ -73,7 +73,13 @@ class AnimeTtsService : TextToSpeechService() {
         val trace = if (debug && request.params.getBoolean("dev.animetts.trace") && rt.backend == BackendId.FISH) {
             LiveSynthesisTrace(rt.prefs.statefulFish)
         } else null
-        val job = Job(trace, bypassCache = debug && request.params.getBoolean("dev.animetts.bypassCache"))
+        val ownRequest = request.callerUid == applicationInfo.uid
+        val navigationPreview = ownRequest && request.params.getBoolean("dev.animetts.navigationPreview")
+        val job = Job(trace,
+            bypassCache = (ownRequest && request.params.getBoolean("dev.animetts.fullSynthesis")) ||
+                (debug && request.params.getBoolean("dev.animetts.bypassCache")),
+            skipWholeNavigation = navigationPreview || (debug && request.params.getBoolean("dev.animetts.modularOnly")),
+            navigationPreview = navigationPreview)
         current.set(job)
         try {
             require(!request.params.getBoolean(OfflineFallback.MARKER, false))
@@ -89,7 +95,8 @@ class AnimeTtsService : TextToSpeechService() {
             val options = if (request.params.containsKey("dev.animetts.temperature")) dev.animetts.engine.GenerationSettings(
                 temperature = request.params.getFloat("dev.animetts.temperature", 0.8f).coerceIn(0.1f, 1.5f),
                 topP = request.params.getFloat("dev.animetts.topP", 0.8f).coerceIn(0.1f, 1f)) else null
-            rt.run(job, text, profileId, locale, request.speechRate, !request.params.getBoolean("dev.animetts.fishOnly"), options) { audio, bytes ->
+            rt.run(job, text, profileId, locale, request.speechRate,
+                !request.params.getBoolean("dev.animetts.fishOnly"), options, request.pitch) { audio, bytes ->
                 if (job.stopped.get()) throw CancellationException()
                 if (format == null) {
                     trace?.consumer("callback-start")

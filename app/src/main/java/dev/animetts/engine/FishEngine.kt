@@ -24,6 +24,7 @@ class FishEngine(
     private val slowDecodeProfile: File? = null,
     private val compactSlowDecode: File? = null,
     private val sharedSlowDecode: File? = null,
+    private var vocoderArena: Boolean = false,
     private val graphTiming: ((graph: String, sessionLoad: Boolean, elapsedNanos: Long) -> Unit)? = null
 ) : Closeable {
     private val environment = OrtEnvironment.getEnvironment()
@@ -34,6 +35,7 @@ class FishEngine(
     private var closed = false
     private var lastVoice: LongArray? = null
     private var cachedVoice: OrtSession.Result? = null
+    private var vocoderProfile: File? = null
     internal var nativeStageObserver: ((name: String?, opening: Boolean) -> Unit)? = null
     internal var acousticFrameObserver: ((LongArray) -> Unit)? = null
     internal var allocateSharedSlowCache: ((Int) -> FishKvAllocation)? = null
@@ -50,10 +52,11 @@ class FishEngine(
             if (spinMicros > 0) options.addConfigEntry("session.intra_op.spin_duration_us", spinMicros.toString())
             options.addConfigEntry("session.inter_op.allow_spinning", "0")
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-            // Sequence shapes change every step. Large retained arenas compete with navigation.
+            // Sequence shapes change every step. Only the opt-in stateful vocoder can retain an arena.
             options.setMemoryPatternOptimization(false)
-            options.setCPUArenaAllocator(false)
+            options.setCPUArenaAllocator(name == FishStatefulDac.VOCODER && vocoderArena)
             if (name == "slow_decode") slowDecodeProfile?.let { options.enableProfiling(it.absolutePath) }
+            if (name == FishStatefulDac.VOCODER) vocoderProfile?.let { options.enableProfiling(it.absolutePath) }
             val started = if (graphTiming != null) System.nanoTime() else 0L
             val graph = when (name) {
                 FishStatefulDac.ATTENTION, FishStatefulDac.VOCODER -> File(requireNotNull(statefulDecoderDir), "$name.onnx")
@@ -74,6 +77,19 @@ class FishEngine(
     internal fun finishSlowDecodeProfile(): File {
         check(slowDecodeProfile != null)
         return File(sessions.getValue("slow_decode").endProfiling()).also { check(it.isFile) }
+    }
+
+    @Synchronized
+    internal fun configureVocoderProbe(arena: Boolean, profile: File?) {
+        check(statefulDac != null && FishStatefulDac.VOCODER !in sessions)
+        vocoderArena = arena
+        vocoderProfile = profile
+    }
+
+    @Synchronized
+    internal fun finishVocoderProfile(): File {
+        check(vocoderProfile != null)
+        return File(sessions.getValue(FishStatefulDac.VOCODER).endProfiling()).also { check(it.isFile) }
     }
 
     @Synchronized

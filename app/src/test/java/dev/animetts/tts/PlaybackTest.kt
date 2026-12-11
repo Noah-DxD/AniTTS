@@ -97,4 +97,20 @@ class PlaybackTest {
         for (engine in BackendId.entries.filter { it != fish && it != qwen })
             assertEquals(engine.cacheKey, engine.synthesisCacheKey(ComputeMode(true, true, true)))
     }
+
+    @Test fun fishArenaOnlyAppliesToStatefulDacAndKeepsCacheIdentitiesDistinct() {
+        val fish = BackendId.FISH
+        val options = ComputeMode(statefulFish = true, sharedFish = true, causalQwen = true, arenaFish = true)
+        val originalDac = options.copy(statefulFish = false)
+        assertEquals(ComputeMode(sharedFish = true), originalDac.forBackend(fish))
+        assertEquals(fish.synthesisCacheKey(originalDac.copy(arenaFish = false)), fish.synthesisCacheKey(originalDac))
+        assertEquals(options.copy(causalQwen = false), options.forBackend(fish))
+        val fishKeys = listOf(options, options.copy(sharedFish = false), options.copy(arenaFish = false),
+            options.copy(sharedFish = false, arenaFish = false)).map(fish::synthesisCacheKey)
+        assertEquals(4, fishKeys.toSet().size)
+        for (engine in BackendId.entries.filter { it != fish }) {
+            assertFalse(options.forBackend(engine).arenaFish)
+            assertEquals(engine.synthesisCacheKey(options.copy(arenaFish = false)), engine.synthesisCacheKey(options))
+        }
+    }
 }

@@ -33,7 +33,10 @@ internal class AudioCache(private val root: File) {
         return true
     }
 
-    fun generate(file: File, limit: Long, emit: (ByteArray) -> Unit, producer: ((ByteArray) -> Unit) -> Unit) {
+    fun generate(
+        file: File, limit: Long, emit: (ByteArray) -> Unit, evict: Boolean = true,
+        producer: ((ByteArray) -> Unit) -> Unit
+    ) {
         if (limit == 0L || (file.parentFile?.mkdirs() != true && file.parentFile?.isDirectory != true)) {
             producer(emit)
             return
@@ -58,12 +61,27 @@ internal class AudioCache(private val root: File) {
             if (stream != null && written > 0) {
                 stream?.close()
                 partial.renameTo(file)
-                trim(limit)
+                if (evict) trim(limit)
             }
         } finally {
             runCatching { stream?.close() }
             partial.delete()
         }
+    }
+
+    fun size(profile: String? = null): Pair<Int, Long> {
+        val directory = if (profile == null) root else File(root, profile)
+        var count = 0
+        var bytes = 0L
+        directory.walkTopDown().filter { it.extension == "pcm" && contains(it) }.forEach {
+            count++
+            bytes += it.length()
+        }
+        return count to bytes
+    }
+
+    fun discardPartialWrites() {
+        root.walkTopDown().filter { it.isFile && it.name.endsWith(".pcm.part") }.forEach(File::delete)
     }
 
     fun trim(limit: Long) {

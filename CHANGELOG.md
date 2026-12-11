@@ -2,6 +2,23 @@
 
 This history records public releases and earlier development milestones.
 
+## [0.9.0] - 2026-12-11
+
+### Added
+
+- Add a Navigation page with automatic Japanese voice packs, configurable distance coverage, exact instruction import by language, and preparation of Japanese street names in left and right turn contexts.
+- Add opt-in hybrid playback for Fish and Qwen. Match exact prepared speech first, then a recognized Japanese template or compatible cached clauses. Full synthesis uses the original request when composition is unavailable. External TTS requests require individually reviewed named recordings. In-app preview can generate and audition pending clips.
+- Add an experimental Fish vocoder CPU arena for the stateful DAC. Matched Galaxy warm synthesis fell from 13.688 to 11.945 s with identical WAVs and about 256 MiB higher peak PSS. [Full-synthesis and vocoder measurements](docs/FISH-VOCODER-V09.md)
+- Run preparation in the background, give live TTS priority, and keep completed clips for manual resume. Add separate prepared and learned storage budgets, preparation estimates and per-item time and audio limits.
+
+### Measurements
+
+- A preliminary Galaxy Fish run measured median warm first PCM of 2 ms for exact prepared phrases and 5 ms for fully cached compositions, each over three requests. One probe request spent 13.179 s generating a previously unseen named clause. Automatic readback identified pronunciation concerns in some prepared and generated clips. [Navigation measurements and methods](docs/V0.9-HYBRID-NAVIGATION.md)
+
+### Research
+
+- Add a Fish stateful vocoder profiling probe and a standalone Qwen bounded vocoder replay. Both desktop experiments preserved emitted PCM in the compared fixtures. The standalone Qwen experiment reached its Galaxy process timeout. [Fish vocoder](docs/FISH-VOCODER-V09.md) · [Qwen vocoder replay](docs/QWEN-V09-OVERLAP.md)
+
 ## [0.8.0] - 2026-12-09
 
 - Add an experimental Fish slow transformer with shared, bucketed KV state on CPU. It combines with either Fish decoder. On the matched Galaxy stateful-DAC test, warm slow decode fell from 22.265 to 2.480 s and total synthesis from 34.364 to 14.794 s. The paired WAVs were byte-identical.
@@ -115,6 +132,7 @@ This history records public releases and earlier development milestones.
 - Established the Fish S1-mini INT8 CPU baseline with a standalone ARM64 build, local voice conditioning and Android system TTS.
 - Set up the model and profile storage layout used by later builds. [Fish inference](docs/INFERENCE.md)
 
+[0.9.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.9.0
 [0.8.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.6.0

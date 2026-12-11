@@ -24,6 +24,7 @@ internal class LiveSynthesisTrace(private val stateful: Boolean) {
     @Volatile private var firstAcceptedMs = -1L
     @Volatile private var lastAcceptedMs = -1L
     @Volatile private var error = "none"
+    @Volatile private var source = "none"
 
     private val pulse = monitor.scheduleWithFixedDelay({ report("progress") }, 5, 5, TimeUnit.SECONDS)
 
@@ -50,6 +51,7 @@ internal class LiveSynthesisTrace(private val stateful: Boolean) {
         acceptedBytes += bytes
     }
     fun failed(cause: Throwable) { error = cause.javaClass.simpleName }
+    fun completed(path: String) { source = path.replace(' ', '-') }
 
     fun finish() {
         pulse.cancel(false)
@@ -63,7 +65,7 @@ internal class LiveSynthesisTrace(private val stateful: Boolean) {
         Log.i(TAG, "id=$id mode=${if (stateful) "stateful" else "original"} event=$event elapsedMs=${now - startMs}" +
             " worker=${age(worker)} consumer=${age(consumer)} queue=${age(queue)}" +
             " native=${currentNative.active?.let(::age) ?: "idle"} lastNative=${currentNative.last} nativeReturns=${currentNative.returns}" +
-            " stopRequested=$stopRequested termination=${age(termination)} failure=$error" +
+            " stopRequested=$stopRequested termination=${age(termination)} failure=$error source=$source" +
             " producedBytes=$producedBytes acceptedBytes=$acceptedBytes firstPcmMs=$firstAcceptedMs lastPcmMs=$lastAcceptedMs")
     }
 
