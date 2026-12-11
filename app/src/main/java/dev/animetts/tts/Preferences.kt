@@ -9,6 +9,7 @@ class Preferences(context: Context) {
     val preload get() = data.getBoolean("preload", false)
     val statefulFish get() = data.getBoolean("statefulFish", false)
     val sharedFish get() = data.getBoolean("sharedFish", false)
+    val arenaFish get() = data.getBoolean("arenaFish", false)
     val causalQwen get() = data.getBoolean("causalQwen", false)
     val hybridNavigation get() = data.getBoolean("hybridNavigation", false)
     val generateNavigationClips get() = data.getBoolean("generateNavigationClips", false)

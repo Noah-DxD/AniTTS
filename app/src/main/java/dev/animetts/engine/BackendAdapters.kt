@@ -13,7 +13,7 @@ internal fun createBackend(
 ): InferenceBackend = when (id) {
     BackendId.FISH -> FishBackend(model.modelDir, threads,
         if (mode.statefulFish) model.prepareStatefulFishDecoder() else null,
-        if (mode.sharedFish) model.prepareSharedFishSlowCache() else null, graphTiming)
+        if (mode.sharedFish) model.prepareSharedFishSlowCache() else null, mode.statefulFishArena, graphTiming)
     BackendId.POCKET -> GgufBackend(id, model, threads, "pocket-tts-ja-q8_0.gguf", "codec-q8_0-lm-q8_0.gguf")
     BackendId.POCKET_BF16 -> GgufBackend(id, model, threads, "pocket-tts-ja-bf16.gguf", "codec-bf16.gguf")
     BackendId.POCKET_MIXED -> GgufBackend(id, model, threads, "pocket-tts-ja-q8_0.gguf", "codec-bf16.gguf")
@@ -23,14 +23,16 @@ internal fun createBackend(
 private data class FishVoice(val reference: Reference) : VoiceCondition
 
 internal class FishBackend(
-    dir: File, threads: Int, statefulDecoder: File?, sharedSlowDecode: File?, graphTiming: ((String, Boolean, Long) -> Unit)?
+    dir: File, threads: Int, statefulDecoder: File?, sharedSlowDecode: File?, vocoderArena: Boolean,
+    graphTiming: ((String, Boolean, Long) -> Unit)?
 ) : InferenceBackend {
     override val id = BackendId.FISH
     override val provider = "ONNX Runtime CPU · $threads threads" +
         (if (statefulDecoder != null) " · Stateful DAC" else "") +
-        (if (sharedSlowDecode != null) " · Shared slow KV" else "")
+        (if (sharedSlowDecode != null) " · Shared slow KV" else "") +
+        (if (vocoderArena) " · Vocoder CPU arena" else "")
     private val engine = FishEngine(dir, threads, statefulDecoderDir = statefulDecoder,
-        sharedSlowDecode = sharedSlowDecode, graphTiming = graphTiming).also {
+        sharedSlowDecode = sharedSlowDecode, vocoderArena = vocoderArena, graphTiming = graphTiming).also {
         if (sharedSlowDecode != null) it.allocateSharedSlowCache = ::allocateFishKvMemory
     }
 

@@ -22,7 +22,8 @@ enum class BackendId(
         FISH -> {
             val decoder = if (mode.statefulFish) "-stateful-dac-v1" else ""
             val transformer = if (mode.sharedFish) "-shared-slow-kv-v1" else ""
-            cacheKey + decoder + transformer
+            val arena = if (mode.statefulFishArena) "-vocoder-arena-v1" else ""
+            cacheKey + decoder + transformer + arena
         }
         QWEN -> if (mode.causalQwen) "$cacheKey-causal-stream-v1" else cacheKey
         else -> cacheKey
@@ -30,11 +31,14 @@ enum class BackendId(
 }
 
 internal data class ComputeMode(
-    val statefulFish: Boolean = false, val sharedFish: Boolean = false, val causalQwen: Boolean = false
+    val statefulFish: Boolean = false, val sharedFish: Boolean = false, val causalQwen: Boolean = false,
+    val arenaFish: Boolean = false
 ) {
+    val statefulFishArena get() = statefulFish && arenaFish
+
     fun forBackend(id: BackendId): ComputeMode = when (id) {
-        BackendId.FISH -> copy(causalQwen = false)
-        BackendId.QWEN -> copy(statefulFish = false, sharedFish = false)
+        BackendId.FISH -> copy(causalQwen = false, arenaFish = statefulFishArena)
+        BackendId.QWEN -> ComputeMode(causalQwen = causalQwen)
         else -> ComputeMode()
     }
 }

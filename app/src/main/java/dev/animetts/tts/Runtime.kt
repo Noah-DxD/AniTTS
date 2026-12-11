@@ -136,6 +136,8 @@ internal class Runtime private constructor(val context: Context) {
 
     fun selectFishTransformer(shared: Boolean) = selectComputeOption(BackendId.FISH, "sharedFish", prefs.sharedFish, shared)
 
+    fun selectFishArena(arena: Boolean) = selectComputeOption(BackendId.FISH, "arenaFish", prefs.arenaFish, arena)
+
     fun selectQwenCausal(causal: Boolean) = selectComputeOption(BackendId.QWEN, "causalQwen", prefs.causalQwen, causal)
 
     private fun selectComputeOption(id: BackendId, key: String, previous: Boolean, enabled: Boolean) {
@@ -154,7 +156,8 @@ internal class Runtime private constructor(val context: Context) {
         if (backend == id && prefs.preload) preload()
     }
 
-    private fun modeFor(id: BackendId) = ComputeMode(prefs.statefulFish, prefs.sharedFish, prefs.causalQwen).forBackend(id)
+    private fun modeFor(id: BackendId) =
+        ComputeMode(prefs.statefulFish, prefs.sharedFish, prefs.causalQwen, prefs.arenaFish).forBackend(id)
 
     fun preload() {
         val job = Job()
@@ -199,14 +202,15 @@ internal class Runtime private constructor(val context: Context) {
 
     fun startBenchmark(
         text: String, profileId: String, engines: Set<BackendId>? = null, statefulFish: Boolean = prefs.statefulFish,
-        warmRepetitions: Int = 1, sharedFish: Boolean = prefs.sharedFish, causalQwen: Boolean = prefs.causalQwen
+        warmRepetitions: Int = 1, sharedFish: Boolean = prefs.sharedFish, causalQwen: Boolean = prefs.causalQwen,
+        arenaFish: Boolean = prefs.arenaFish
     ) {
         val profile = requireNotNull(profiles.list().firstOrNull { it.id == profileId }) { "Choose a voice profile" }
         require(text.isNotBlank()) { "Choose a sentence" }
         require(warmRepetitions in 1..3)
         val installed = BackendId.entries.filter { model(it).ready }
         require(engines == null || installed.containsAll(engines)) { "Install the requested comparison engines first" }
-        val mode = ComputeMode(statefulFish, sharedFish, causalQwen)
+        val mode = ComputeMode(statefulFish, sharedFish, causalQwen, arenaFish)
         val targets = installed.filter { engines == null || it in engines }.map {
             BackendBenchmark.Target(it, model(it).totalBytes, model(it).revision, it.synthesisCacheKey(mode))
         }

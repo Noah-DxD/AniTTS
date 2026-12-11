@@ -749,6 +749,20 @@ class MainActivity : Activity() {
                         }
                     }.setNegativeButton("Cancel", null).show()
             }
+            if (options.statefulFish) {
+                val vocoderSetting = if (options.arenaFish) "CPU arena (experimental)" else "Standard allocator"
+                button(compute, "Fish vocoder · $vocoderSetting", !busy && !benchmarkRunning) {
+                    AlertDialog.Builder(this).setTitle("Fish stateful vocoder")
+                        .setSingleChoiceItems(arrayOf("Standard CPU allocator", "CPU arena (experimental, uses more RAM)"),
+                            if (options.arenaFish) 1 else 0) { dialog, index ->
+                            dialog.dismiss()
+                            if (options.arenaFish != (index == 1)) {
+                                preview.stop()
+                                background("Switching Fish allocator…", { rt.selectFishArena(index == 1) })
+                            }
+                        }.setNegativeButton("Cancel", null).show()
+                }
+            }
             button(compute, if (options.sharedFish) "Fish transformer · Shared KV (experimental)" else "Fish transformer · Original",
                 !busy && !benchmarkRunning) {
                 AlertDialog.Builder(this).setTitle("Fish transformer")

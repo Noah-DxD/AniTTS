@@ -30,7 +30,7 @@ internal fun runNavigationProbe(context: Context, input: File, output: File, arg
     val speed = spec.optInt("speed", 100)
     val previousEngine = rt.backend
     val prefs = rt.prefs.data
-    val flags = listOf("statefulFish", "sharedFish", "causalQwen", "hybridNavigation", "generateNavigationClips")
+    val flags = listOf("statefulFish", "sharedFish", "causalQwen", "arenaFish", "hybridNavigation", "generateNavigationClips")
     val oldFlags = flags.associateWith { if (prefs.contains(it)) prefs.getBoolean(it, false) else null }
     val oldThreads = if (prefs.contains("threads")) prefs.getInt("threads", 4) else null
     val directory = File(output, name).apply { mkdirs() }

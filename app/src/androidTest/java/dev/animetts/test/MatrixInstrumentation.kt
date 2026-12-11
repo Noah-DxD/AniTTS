@@ -46,6 +46,11 @@ class MatrixInstrumentation : Instrumentation() {
                     finish(Activity.RESULT_OK, result)
                     return
                 }
+                "fish-vocoder-probe" -> {
+                    runFishVocoderProbe(arguments, models, input, output, result)
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
                 "fish-dac" -> {
                     check(models.ready) { "Install the verified Fish Audio model before benchmarking its DAC" }
                     val threads = arguments.getString("threads", "4").toInt().also { require(it in 1..8) }
@@ -416,11 +421,13 @@ class MatrixInstrumentation : Instrumentation() {
             require(transformer == null || transformer == "original" || transformer == "shared")
             val qwenStream = arguments.getString("qwenStream")
             require(qwenStream == null || qwenStream == "original" || qwenStream == "causal")
+            val fishArena = arguments.getString("fishArena")?.toBooleanStrict() ?: rt.prefs.arenaFish
             rt.startBenchmark(arguments.getString("text", BackendBenchmark.DEFAULT_SENTENCE), profile.id, engines,
                 fishDecoder?.let { it == "stateful" } ?: rt.prefs.statefulFish,
                 arguments.getString("warmRepetitions", "1").toInt(),
                 transformer?.let { it == "shared" } ?: rt.prefs.sharedFish,
-                qwenStream?.let { it == "causal" } ?: rt.prefs.causalQwen)
+                qwenStream?.let { it == "causal" } ?: rt.prefs.causalQwen,
+                fishArena)
             val limit = SystemClock.elapsedRealtime() + 540_000
             var message = ""
             while (rt.benchmarkState.running && SystemClock.elapsedRealtime() < limit) {
