@@ -255,6 +255,29 @@ class MatrixInstrumentation : Instrumentation() {
                     finish(Activity.RESULT_OK, result)
                     return
                 }
+                "navigation-hybrid" -> {
+                    runNavigationProbe(targetContext, input, output, arguments, result)
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+                "configure-navigation" -> {
+                    val prefs = Runtime.get(targetContext).prefs
+                    result.putString("previous_hybrid", if (prefs.data.contains("hybridNavigation"))
+                        prefs.hybridNavigation.toString() else "unset")
+                    result.putString("previous_names", if (prefs.data.contains("generateNavigationClips"))
+                        prefs.generateNavigationClips.toString() else "unset")
+                    val edit = prefs.data.edit()
+                    for ((arg, key) in listOf("hybrid" to "hybridNavigation", "names" to "generateNavigationClips")) {
+                        when (val inputValue = arguments.getString(arg)) {
+                            null -> Unit
+                            "unset" -> edit.remove(key)
+                            else -> edit.putBoolean(key, requireNotNull(inputValue.toBooleanStrictOrNull()))
+                        }
+                    }
+                    check(edit.commit())
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
                 "configure-threads" -> {
                     val threads = requireNotNull(arguments.getString("threads")).toInt()
                     require(threads in 1..8)

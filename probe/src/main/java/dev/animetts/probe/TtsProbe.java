@@ -23,6 +23,7 @@ public final class TtsProbe extends Instrumentation {
     private Bundle args;
 
     private record ProbeOptions(boolean trace, boolean bypassCache, boolean cancelAfterPcm,
+                                boolean modularOnly, boolean navigationPreview,
                                 int timeoutSeconds, int sampleRate) {}
 
     @Override public void onCreate(Bundle arguments) {
@@ -72,6 +73,7 @@ public final class TtsProbe extends Instrumentation {
             int repetitions = Integer.parseInt(args.getString("repetitions", "1"));
             require(repetitions >= 1 && repetitions <= 12, "Repetitions must be from 1 to 12");
             ProbeOptions options = new ProbeOptions(flag("trace"), flag("bypassCache"), cancelAfterPcm,
+                    flag("modularOnly"), flag("navigationPreview"),
                     Integer.parseInt(args.getString("timeout", "240")), Integer.parseInt(args.getString("sampleRate", "44100")));
             File files = getTargetContext().getFilesDir();
             String filename = args.getString("outputPrefix", "probe");
@@ -148,6 +150,8 @@ public final class TtsProbe extends Instrumentation {
         request.putBoolean("dev.animetts.fishOnly", true);
         request.putBoolean("dev.animetts.trace", options.trace());
         request.putBoolean("dev.animetts.bypassCache", options.bypassCache());
+        request.putBoolean("dev.animetts.modularOnly", options.modularOnly());
+        request.putBoolean("dev.animetts.navigationPreview", options.navigationPreview());
         require(engine.synthesizeToFile(text, request, wav, id) == TextToSpeech.SUCCESS,
                 "Platform rejected synthesis request");
         long cancelAt = 0;

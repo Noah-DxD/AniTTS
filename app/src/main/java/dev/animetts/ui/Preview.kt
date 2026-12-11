@@ -89,7 +89,10 @@ internal class Preview(private val context: Context, private val update: (String
         }, context.packageName)
         client?.setOnUtteranceProgressListener(listener)
     }
-    fun play(text: String, voiceId: String, speed: Float, temperature: Float? = null, topP: Float? = null) {
+    fun play(
+        text: String, voiceId: String, speed: Float, temperature: Float? = null, topP: Float? = null,
+        fullSynthesis: Boolean = false, navigationPreview: Boolean = false
+    ) {
         check(initialized) { "The Android TTS connection is starting. Try again shortly." }
         val tts = requireNotNull(client)
         val voice = requireNotNull(tts.voices?.firstOrNull { it.name == voiceId }) { "Install the model and create a voice first" }
@@ -107,6 +110,8 @@ internal class Preview(private val context: Context, private val update: (String
         update("Generating speech…")
         val options = Bundle().apply {
             putBoolean("dev.animetts.fishOnly", true)
+            if (fullSynthesis) putBoolean("dev.animetts.fullSynthesis", true)
+            if (navigationPreview) putBoolean("dev.animetts.navigationPreview", true)
             if (temperature != null) putFloat("dev.animetts.temperature", temperature)
             if (topP != null) putFloat("dev.animetts.topP", topP)
         }

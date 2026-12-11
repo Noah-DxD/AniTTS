@@ -1,9 +1,32 @@
 package dev.animetts.tts
 
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+
+internal fun writePcm16Wave(file: File, pcm: ByteArray, rate: Int) {
+    require(pcm.size % 2 == 0 && rate > 0)
+    val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
+        put("RIFF".toByteArray(Charsets.US_ASCII))
+        putInt(pcm.size + 36)
+        put("WAVEfmt ".toByteArray(Charsets.US_ASCII))
+        putInt(16)
+        putShort(1)
+        putShort(1)
+        putInt(rate)
+        putInt(rate * 2)
+        putShort(2)
+        putShort(16)
+        put("data".toByteArray(Charsets.US_ASCII))
+        putInt(pcm.size)
+    }
+    file.outputStream().buffered().use { output ->
+        output.write(header.array())
+        output.write(pcm)
+    }
+}
 
 /** Resamples to implement the requested playback speed at the codec's native output rate. */
 internal class RateConverter(ratePercent: Int) {

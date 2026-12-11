@@ -10,6 +10,10 @@ class Preferences(context: Context) {
     val statefulFish get() = data.getBoolean("statefulFish", false)
     val sharedFish get() = data.getBoolean("sharedFish", false)
     val causalQwen get() = data.getBoolean("causalQwen", false)
+    val hybridNavigation get() = data.getBoolean("hybridNavigation", false)
+    val generateNavigationClips get() = data.getBoolean("generateNavigationClips", false)
+    val learnedNavigationMb get() = data.getInt("learnedNavigationMb", 32).coerceIn(0, 256)
+    val preparedNavigationMb get() = data.getInt("preparedNavigationMb", 64).coerceIn(16, 512)
     val logging get() = data.getBoolean("logging", false)
     val fallback get() = data.getString("fallback", "") ?: ""
     val thresholdMs get() = data.getInt("thresholdMs", 2000).coerceIn(250, 30000)
