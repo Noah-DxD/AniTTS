@@ -14,8 +14,8 @@ android {
         applicationId 'dev.animetts'
         minSdk 29
         targetSdk 35
-        versionCode 8
-        versionName '0.8.0'
+        versionCode 9
+        versionName '0.9.0'
         testInstrumentationRunner 'dev.animetts.test.MatrixInstrumentation'
         ndk { abiFilters(emulatorBuild ? 'x86_64' : 'arm64-v8a') }
     }

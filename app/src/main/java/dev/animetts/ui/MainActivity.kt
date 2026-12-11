@@ -976,18 +976,28 @@ class MainActivity : Activity() {
         if (voice != null) button(cache, "Review cached names", !busy) {
             var entries = emptyList<NavigationClipStore.Entry>()
             background("Reading cached names…", { entries = rt.namedNavigation(voice.id) }, {
-                val shown = entries.take(50)
-                if (shown.isEmpty()) alert("No cached names for this voice")
+                if (entries.isEmpty()) alert("No cached names for this voice")
                 else AlertDialog.Builder(this).setTitle("Cached names · ${entries.size} clips")
-                    .setItems(shown.map { "${it.label} · ${if (it.reviewed) "Reviewed" else "Pending review"}" }.toTypedArray()) { _, i ->
-                        reviewNavigationClip(shown[i])
+                    .setItems(entries.map { "${it.label} · ${if (it.reviewed) "Reviewed" else "Pending review"}" }.toTypedArray()) { _, i ->
+                        reviewNavigationClip(entries[i])
                     }.show()
             })
         }
         if (voice != null) button(cache, "Clear learned clips for this voice", !busy) {
-            confirm("Delete learned navigation clips for this voice?") {
-                background("Clearing learned audio…", { rt.clearLearnedNavigation(voice.id) })
-            }
+            var categories = emptyList<String>()
+            background("Reading clip categories…", {
+                categories = rt.namedNavigation(voice.id).filter { it.kind == NavigationClipStore.Kind.LEARNED }
+                    .map { it.category }.distinct().sorted()
+            }, {
+                if (categories.isEmpty()) alert("No learned clips to clear")
+                else AlertDialog.Builder(this).setTitle("Clear learned audio")
+                    .setItems((listOf("All learned clips") + categories.map { title(it.replace('_', ' ')) }).toTypedArray()) { _, index ->
+                        val category = categories.getOrNull(index - 1)
+                        confirm("Delete the selected learned audio?") {
+                            background("Clearing learned audio…", { rt.clearLearnedNavigation(voice.id, category) })
+                        }
+                    }.show()
+            })
         }
         button(cache, "Clear prepared audio", !busy && !active) {
             confirm("Delete all prepared navigation audio?") {

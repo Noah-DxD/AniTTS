@@ -1,32 +1,39 @@
-# AniTTS v0.8.0
+# AniTTS v0.9.0
 
-AniTTS adds opt-in CPU acceleration for Fish Audio S1-mini and Qwen3-TTS. Fish S1-mini with its original transformer and decoder is the default. All five model packs are available.
+AniTTS adds a dedicated **Navigation** page for preparing speech offline with your selected voice. Exact prepared instructions replay directly. Fish Audio and Qwen3-TTS also offer opt-in Japanese composition of cached clauses. The five existing model packs and inference options remain available.
 
-## In this release
+## Prepare a navigation voice
 
-- **Fish shared-KV transformer.** Select Fish and choose **Settings → AI engine → Fish transformer → Shared KV CPU transformer (experimental)**. You can combine it with either Fish decoder. It shares the installed INT8 weights and reference conditioning.
-- **Qwen causal stream.** Select Qwen and choose **Settings → AI engine → Qwen streaming → Causal CPU stream (experimental)**. It starts waveform decoding at four frames and reduces repeat prefix decoding later in the request.
-- **Android TTS reliability.** The service catches missing worker completion and a cancellation race. Debug probes record synthesis progress and callback counts without recording request text or audio. New comparison manifests also include process CPU time.
+- Choose the language, voice, and speech speed. For Japanese, select distance and maneuver categories or prepare a local street-name list in turn context. Import an exact instruction list for any language exposed by the selected engine.
+- Start the preparation batch from the app. Live TTS takes priority. Completed audio remains available after pause or cancellation, and you can resume pending work with the same voice and settings. The app estimates remaining time and storage after it has generated some audio.
+- **Hybrid navigation (experimental)** is off by default. It reuses compatible Japanese clauses only when their audio can be joined safely. Use **Preview named clauses** to generate and listen to pending names. Play and approve the specific recording under **Review cached names** before live Android TTS can use it in a composition.
+- **Play as Android navigation** and **Play full AI synthesis** let you compare the same instruction. Keep the last recording as a WAV if you want to compare it later. If parsing, a needed clip, or the join is uncertain, the selected engine receives the full original instruction. [Navigation guide](https://github.com/Noah-DxD/AniTTS/blob/v0.9.0/docs/V0.9-HYBRID-NAVIGATION.md)
 
-## Galaxy S25 Ultra results
+Prepared speech has a 64 MiB default budget. Learned speech has a separate 32 MiB default budget with least-recently-used eviction. Exact preparation checks a cooperative 90-second processing limit and a 30-second audio limit per item. Contextual preparation checks 45 seconds and 12 seconds of audio. Skipped clips stay eligible for a later retry.
 
-Warm results are medians of three app runs on the same Japanese navigation prompt, reference and seed. Both Fish rows use the stateful DAC.
+## Galaxy S25 Ultra measurements
 
-| Configuration | Warm first PCM | Warm synthesis | Real-time factor |
-| --- | ---: | ---: | ---: |
-| Fish original transformer | 3.528 s | 34.364 s | 8.04 |
-| Fish shared-KV transformer | 2.935 s | 14.794 s | 3.46 |
-| Qwen original stream | 2.955 s | 30.681 s | 6.85 |
-| Qwen causal stream | 2.242 s | 24.114 s | 5.38 |
+The preliminary Fish run used shared KV and the stateful DAC with eight CPU threads. Warm cache rows show the median and worst first-PCM callback time across three stationary requests.
 
-Fish slow decode fell from 22.265 to 2.480 s. The paired Fish WAVs were byte-identical. Qwen's native comparison preserved every acoustic code, with small PCM changes at the altered chunk boundaries. Both Qwen variants had the same Japanese ASR readback, which differed from the requested wording. Warm first PCM reached 0.767 s on one short Fish test after separate reference warm-up. Both faster modes still generate slower than real time on the matched navigation prompt. [Full app, stage and quality measurements](https://github.com/Noah-DxD/AniTTS/blob/v0.8.0/docs/V0.8-TRANSFORMER-ACCELERATION.md)
+| Request source | First PCM, median / worst |
+| --- | ---: |
+| Exact prepared phrase | 2 / 5 ms |
+| Prepared phrase with recognized formatting variants | 4 / 8 ms |
+| Fully cached fixed-clause composition | 5 / 5 ms |
+| Cached named-clause composition in the preliminary probe | 9 / 9 ms |
 
-All ten cold and warm WAVs for the five default configurations matched v0.7 byte for byte. The combined build passed airplane-mode Android TTS checks for both faster modes, including Fish cancellation after partial PCM, recovery and process restart. [Live TTS tests](https://github.com/Noah-DxD/AniTTS/blob/v0.8.0/docs/FISH-LIVE-RELIABILITY.md)
+Five prepared fixture items used about 0.93 MiB of PCM and took 37.677 s to prepare. In that probe, one previously unseen named clause spent 13.179 s in dynamic generation and reached first PCM in 13.187 s. The named measurements preceded the live review gate. Cache timings measure local playback preparation. The unseen-name case still had to run the selected model.
 
-## Research results
+Automatic readback matched the requested meaning in the screened 320-metre cached composition and third-exit roundabout clip. It found wording discrepancies in another exact prepared recording and in the screened named composition and full-sentence control. These checks are a pronunciation screen. Use stationary playback and compare the spoken distances, names, and directions before relying on any prepared speech. [Measurements, methodology, and scope](https://github.com/Noah-DxD/AniTTS/blob/v0.9.0/docs/V0.9-HYBRID-NAVIGATION.md)
 
-Fish's blockwise INT4 projection ran slower and diverged from INT8. Restricting the logits projection reproduced the original speech and showed no end-to-end speedup in its profiled test. Qwen final-tail reuse saved no decoder calls on normal EOS. The app uses the original weight packs and CPU inference. [Fish operator and quantization results](https://github.com/Noah-DxD/AniTTS/blob/v0.8.0/docs/V0.8-TRANSFORMER-ACCELERATION.md#slow-decode-operator-and-layer-profiling) · [Qwen native decoder profile](https://github.com/Noah-DxD/AniTTS/blob/v0.8.0/docs/QWEN-V08-DECODER.md)
+The independent Android TTS client passed offline exact and fixed-clause playback, pending-name fallback, cancellation and recovery. First PCM was 9, 2 and 2 ms for the exact cue, and 50, 5 and 4 ms for the fixed-clause turn. All ten cold and warm WAVs across the five original configurations matched v0.8. The 14-request mock route produced five complete-phrase hits, two fixed-clause hits and seven full-inference requests.
+
+## Fish acceleration and Qwen research
+
+The opt-in Fish vocoder CPU arena cut median full synthesis from 13.688 to 11.945 s in the matched Galaxy run. All 12 WAVs were byte-identical. Peak PSS increased by about 256 MiB. The option uses the existing weights and requires the stateful DAC. [Fish profile and full-synthesis results](https://github.com/Noah-DxD/AniTTS/blob/v0.9.0/docs/FISH-VOCODER-V09.md)
+
+The Qwen preparation screen saved one of two clips and used full synthesis for the two attempted joins. The separate bounded-waveform replay preserved exact PCM on the desktop and reached its standalone process timeout on the Galaxy. The app's Qwen modes use their existing codec execution. [Navigation results](https://github.com/Noah-DxD/AniTTS/blob/v0.9.0/docs/V0.9-HYBRID-NAVIGATION.md#qwen-navigation-and-preparation) · [Qwen replay](https://github.com/Noah-DxD/AniTTS/blob/v0.9.0/docs/QWEN-V09-OVERLAP.md)
 
 ## Install or update
 
-Download `AniTTS-v0.8.0-arm64-v8a.apk` and `SHA256SUMS.txt`. Verify the SHA-256 checksum, then open the APK or run `adb install -r AniTTS-v0.8.0-arm64-v8a.apk`. This release uses the same signing certificate as v0.7.0 and requires an ARM64 device running Android 10 or later. Model packs are installed separately. [Setup](https://github.com/Noah-DxD/AniTTS/blob/v0.8.0/README.md#install-the-app-and-a-model) · [Model terms](https://github.com/Noah-DxD/AniTTS/blob/v0.8.0/THIRD_PARTY_NOTICES.md) · [Changelog](https://github.com/Noah-DxD/AniTTS/blob/v0.8.0/CHANGELOG.md)
+Download `AniTTS-v0.9.0-arm64-v8a.apk` and `SHA256SUMS.txt`. Verify the SHA-256 checksum, then open the APK or run `adb install -r AniTTS-v0.9.0-arm64-v8a.apk`. AniTTS requires an ARM64 device running Android 10 or later. Model packs are installed separately. [Setup](https://github.com/Noah-DxD/AniTTS/blob/v0.9.0/README.md#install-the-app-and-a-model) · [Model terms](https://github.com/Noah-DxD/AniTTS/blob/v0.9.0/THIRD_PARTY_NOTICES.md) · [Changelog](https://github.com/Noah-DxD/AniTTS/blob/v0.9.0/CHANGELOG.md)
