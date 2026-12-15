@@ -19,6 +19,7 @@ class Preferences(context: Context) {
         it.name == data.getString("playback", null)
     } ?: PlaybackPolicy.PROGRESSIVE
     val diagnostics get() = data.getBoolean("diagnostics", false)
+    val dialogueProfile get() = NavigationDialogue.normalizeProfile(data.getString("dialogueProfile", null))
     val history get() = data.getBoolean("navigationHistory", false)
     val autoLearn get() = history && data.getBoolean("autoLearn", false) && learnedNavigationMb > 0
     val generateNavigationClips get() = data.getBoolean("generateNavigationClips", false)

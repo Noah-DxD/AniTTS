@@ -81,8 +81,8 @@ class AnimeTtsService : TextToSpeechService() {
         val details = !ownRequest && rt.prefs.diagnostics
         val policy = rt.prefs.playbackPolicy
         val incoming = request.charSequenceText.toString()
+        val caller = runCatching { packageManager.getPackagesForUid(request.callerUid)?.singleOrNull() }.getOrNull()
         val report = if (!ownRequest && (details || rt.prefs.history)) {
-            val caller = runCatching { packageManager.getPackagesForUid(request.callerUid)?.singleOrNull() }.getOrNull()
             val detailed = rt.prefs.history && NavigationCallers.accepted(caller, debug)
             if (details || detailed) {
                 val locale = language(request.language)?.toLanguageTag() ?: "unknown"
@@ -116,7 +116,23 @@ class AnimeTtsService : TextToSpeechService() {
                 requireNotNull(languages.firstOrNull { it.toLanguageTag() == name.substringAfter(':') })
             } else requireNotNull(language(request.language ?: loaded.takeIf { rt.supports(it) }?.language ?: "ja"))
             if (report != null) report.availability = onIsLanguageAvailable(locale.language, locale.country, request.variant)
-            val text = incoming
+            var text = incoming
+            if (!ownRequest && request.pitch == 100 && locale == Locale.JAPAN &&
+                NavigationCallers.accepted(caller, debug) && rt.prefs.dialogueProfile != "original") {
+                val selectedProfile = rt.prefs.dialogueProfile
+                val result = runCatching { NavigationDialogue.transform(incoming, selectedProfile) }.getOrElse {
+                    NavigationDialogue.Result(incoming, incoming, selectedProfile, reason = "transform error")
+                }
+                if (result.changed && rt.exactPreparedFor(result.text, request.speechRate, profileId)) {
+                    text = result.text
+                    job.requirePrepared = true
+                    job.fallbackText = incoming
+                    report?.text = text
+                    if (details) Log.i("AniTTS", "event=dialogue profile=${result.profile} kind=${result.kind} prepared=true")
+                } else if (details) {
+                    Log.i("AniTTS", "event=dialogue profile=${result.profile} kind=${result.kind} changed=${result.changed} reason=${result.reason}")
+                }
+            }
             require(text.isNotBlank())
             var format: Format? = null
             val options = if (request.params.containsKey("dev.animetts.temperature")) dev.animetts.engine.GenerationSettings(

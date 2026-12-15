@@ -33,6 +33,7 @@ import dev.animetts.tts.BackendBenchmark
 import dev.animetts.tts.ComparisonStore
 import dev.animetts.tts.NavigationCatalog
 import dev.animetts.tts.NavigationClipStore
+import dev.animetts.tts.NavigationDialogue
 import dev.animetts.tts.NavigationPreparationItem
 import dev.animetts.tts.NavigationSegment
 import dev.animetts.tts.NavigationText
@@ -1055,6 +1056,17 @@ class MainActivity : Activity() {
             rt.prefs.data.edit().putBoolean("hybridNavigation", it).apply()
             render()
         }
+        val dialogueLabels = linkedMapOf("original" to "Original", "kaoruko" to "Kaoruko Waguri",
+            "vladilena" to "Vladilena Milizé", "rem" to "Rem", "custom" to "Custom")
+        button(box, "Spoken dialogue · ${dialogueLabels[rt.prefs.dialogueProfile]}") {
+            val choices = NavigationDialogue.profiles
+            AlertDialog.Builder(this).setTitle("Spoken dialogue")
+                .setItems(choices.map { dialogueLabels[it] }.toTypedArray()) { _, index ->
+                    rt.prefs.data.edit().putString("dialogueProfile", choices[index]).apply()
+                    render()
+                }.show()
+        }
+        label(box, "Rewrites complete Japanese navigation text on this device. A changed sentence is used only when its exact audio is prepared for this voice and these settings; otherwise Maps wording remains.")
         toggle(box, "Generate new names when previewing", rt.prefs.generateNavigationClips) {
             rt.prefs.data.edit().putBoolean("generateNavigationClips", it).apply()
         }
@@ -1123,6 +1135,10 @@ class MainActivity : Activity() {
         button(route, "Prepare exact instructions", canPrepare) {
             startNavigationPreparation(navigationPhrases.lineSequence().filter(String::isNotBlank)
                 .map { NavigationPreparationItem(it) }.toList())
+        }
+        button(route, "Import prepared audio archive") { open(IMPORT_NAVIGATION_PACK, "application/zip") }
+        button(route, "Export prepared audio archive") {
+            create(EXPORT_NAVIGATION_PACK, "application/zip", "AniTTS-prepared.zip")
         }
         if (japanese) button(route, "Import street-name list") { open(NAVIGATION_NAMES, "text/*") }
         if (japanese && navigationNameImportCount > 0) {
@@ -1299,6 +1315,20 @@ class MainActivity : Activity() {
                 }
                 AUDIO -> { draftAudio = uri; render() }
                 IMAGE -> { draftImage = uri; render() }
+                IMPORT_NAVIGATION_PACK -> background("Importing prepared audio…", {
+                    val imported = requireNotNull(contentResolver.openInputStream(uri)).use {
+                        rt.importPreparedNavigation(it, navigationSpeed, navigationLocale())
+                    }
+                    status = "Imported $imported prepared phrases."
+                }, { render() })
+                EXPORT_NAVIGATION_PACK -> background("Exporting prepared audio…", {
+                    val items = navigationPhrases.lineSequence().map(String::trim)
+                        .filter(String::isNotEmpty).distinct().map { NavigationPreparationItem(it) }.toList()
+                    val exported = requireNotNull(contentResolver.openOutputStream(uri, "w")).use {
+                        rt.exportPreparedNavigation(items, navigationSpeed, navigationLocale(), it)
+                    }
+                    status = "Exported $exported prepared phrases."
+                }, { render() })
                 NAVIGATION_NAMES, NAVIGATION_INSTRUCTIONS -> {
                     var lines = emptyList<String>()
                     background("Reading local navigation list…", {
@@ -1371,5 +1401,6 @@ class MainActivity : Activity() {
         const val MODEL_ZIP = 14; const val IMPORT_PROFILE = 15; const val EXPORT_PROFILE = 16; const val EXPORT_WAV = 17
         const val COMPARISON_WAV = 18; const val COMPARISON_ZIP = 19
         const val NAVIGATION_NAMES = 20; const val NAVIGATION_INSTRUCTIONS = 21; const val EXPORT_HISTORY = 22
+        const val IMPORT_NAVIGATION_PACK = 23; const val EXPORT_NAVIGATION_PACK = 24
     }
 }

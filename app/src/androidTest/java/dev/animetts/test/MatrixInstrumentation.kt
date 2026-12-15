@@ -15,6 +15,7 @@ import dev.animetts.storage.ReferenceSignal
 import dev.animetts.tts.Job
 import dev.animetts.tts.BackendBenchmark
 import dev.animetts.tts.NavigationCatalog
+import dev.animetts.tts.NavigationDialogue
 import dev.animetts.tts.Runtime
 import java.io.File
 import java.io.DataInputStream
@@ -24,6 +25,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import android.os.SystemClock
+import org.json.JSONObject
+import java.util.zip.ZipFile
 
 /** Installed separately for on-device benchmarks. Reads private test inputs via run-as. */
 class MatrixInstrumentation : Instrumentation() {
@@ -73,13 +76,17 @@ class MatrixInstrumentation : Instrumentation() {
                     val change = prefs.edit()
                     val flags = listOf("navigationHistory", "diagnostics", "autoLearn", "sharedFish", "statefulFish",
                         "arenaFish", "causalQwen", "hybridNavigation")
-                    for (key in flags + listOf("playback", "backend")) {
+                    for (key in flags + listOf("playback", "backend", "dialogueProfile")) {
                         result.putString(key, prefs.all[key]?.toString() ?: "unset")
                         val value = arguments.getString(key) ?: continue
                         when {
                             value == "unset" -> change.remove(key)
                             key in flags -> change.putBoolean(key, value.toBooleanStrict())
                             key == "playback" -> change.putString(key, dev.animetts.tts.PlaybackPolicy.valueOf(value).name)
+                            key == "dialogueProfile" -> {
+                                require(value in NavigationDialogue.profiles)
+                                change.putString(key, value)
+                            }
                             else -> change.putString(key, BackendId.valueOf(value).name)
                         }
                     }
@@ -303,6 +310,47 @@ class MatrixInstrumentation : Instrumentation() {
                         else -> error("Expected prepare, hit, miss or interrupt")
                     }
                     result.putLong("wall_ms", SystemClock.elapsedRealtime() - start)
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+                "navigation-archive" -> {
+                    val rt = Runtime.get(targetContext)
+                    val speed = arguments.getString("speed", "100").toInt()
+                    val action = requireNotNull(arguments.getString("action"))
+                    val name = arguments.getString("file", "prepared.zip")
+                    require(name.matches(Regex("[A-Za-z0-9._-]{1,100}"))) { "Use a plain archive filename" }
+                    when (action) {
+                        "export" -> {
+                            check(output.isDirectory || output.mkdirs())
+                            val list = File(input, arguments.getString("phrases", "navigation-phrases.txt"))
+                            val items = list.readLines(Charsets.UTF_8).map(String::trim)
+                                .filter(String::isNotEmpty).distinct().map { dev.animetts.tts.NavigationPreparationItem(it) }
+                            val archive = File(output, name)
+                            val count = archive.outputStream().use {
+                                rt.exportPreparedNavigation(items, speed, Locale.JAPAN, it)
+                            }
+                            result.putInt("phrases", count)
+                            result.putString("archive", archive.absolutePath)
+                        }
+                        "import" -> {
+                            val archive = File(input, name)
+                            val count = archive.inputStream().use {
+                                rt.importPreparedNavigation(it, speed, Locale.JAPAN)
+                            }
+                            val texts = ZipFile(archive).use { zip ->
+                                val manifest = JSONObject(zip.getInputStream(zip.getEntry("manifest.json"))
+                                    .bufferedReader(Charsets.UTF_8).use { it.readText() })
+                                val clips = manifest.getJSONArray("clips")
+                                List(clips.length()) { index -> clips.getJSONObject(index).getString("text") }
+                            }
+                            check(texts.size == count && texts.all { rt.exactPreparedFor(it, speed) }) {
+                                "Imported phrases did not materialize under the active identity"
+                            }
+                            result.putInt("phrases", count)
+                            result.putInt("verified", texts.size)
+                        }
+                        else -> error("Expected import or export")
+                    }
                     finish(Activity.RESULT_OK, result)
                     return
                 }

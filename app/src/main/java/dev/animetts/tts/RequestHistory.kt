@@ -13,7 +13,7 @@ internal object NavigationCallers {
 internal data class RequestRecord(
     val uid: Int, val caller: String?, val language: String, val requestedVoice: String,
     val engine: String, val speed: Int, val pitch: Int, val policy: String,
-    val text: String? = null, val time: Long = System.currentTimeMillis(), val id: String = UUID.randomUUID().toString(),
+    var text: String? = null, val time: Long = System.currentTimeMillis(), val id: String = UUID.randomUUID().toString(),
     var voice: String = "", var scope: String = "", var config: String = "", var availability: Int? = null,
     var parser: String = "unchecked", var reason: String = "lookup pending", var source: String = "pending",
     var hit: Boolean = false, var modelMs: Long = -1, var referenceMs: Long = -1,

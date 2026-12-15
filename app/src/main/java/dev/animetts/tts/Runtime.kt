@@ -16,6 +16,8 @@ import dev.animetts.storage.ProfileStore
 import dev.animetts.storage.VoiceProfile
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.util.Locale
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Callable
@@ -33,6 +35,8 @@ internal class Job(
     val epoch: Long = -1
 ) {
     var learning: NavigationLearning? = null
+    var requirePrepared = false
+    var fallbackText: String? = null
     val stopped = AtomicBoolean(false)
     val inferenceStopped = AtomicBoolean(false)
     var navigationDynamicMs = 0L
@@ -344,8 +348,72 @@ internal class Runtime private constructor(val context: Context) {
         return navigationCache.contains(existingOrExact(selected, profile, text, Locale.JAPAN, speed, settingsFor(profile), modeFor(selected)))
     }
 
+    /** Exact prepared audio for the selected voice, model, settings, locale and speed. */
+    fun exactPreparedFor(text: String, speed: Int, profileId: String? = null): Boolean {
+        if (text.isBlank() || speed !in 25..400) return false
+        val profile = (if (profileId == null) profiles.active() else profiles.list().firstOrNull { it.id == profileId })
+            ?: return false
+        val selected = backend
+        if (!model(selected).ready) return false
+        return navigationCache.contains(preparedPhrase(selected, profile, text, Locale.JAPAN, speed,
+            settingsFor(profile), modeFor(selected)))
+    }
+
     fun matches(record: RequestRecord): Boolean = record.reusable && record.language == "ja-JP" &&
         runCatching { navigationPreparationScope(record.speed) == record.scope }.getOrDefault(false)
+
+    private fun packIdentity(
+        selected: BackendId, profile: VoiceProfile, locale: Locale, speed: Int,
+        settings: GenerationSettings, mode: ComputeMode
+    ) = NavigationPackArchive.Identity(
+        profileId = profile.id, audioHash = profile.audioHash, transcript = profile.transcript,
+        backend = selected.name, modelRevision = model(selected).revision,
+        synthesisConfig = selected.synthesisCacheKey(mode), language = locale.toLanguageTag(),
+        speed = speed, pitch = 100, sampleRate = selected.sampleRate,
+        temperature = settings.temperature, topP = settings.topP,
+        profileSettings = profile.settings.toString(),
+    )
+
+    /** Export exact prepared whole utterances with the identity and checksums required for re-import. */
+    fun exportPreparedNavigation(
+        items: List<NavigationPreparationItem>, speed: Int, locale: Locale = Locale.JAPAN, output: OutputStream
+    ): Int = worker.submit(Callable {
+        require(speed in 25..400) { "Unsupported speech speed" }
+        val selected = backend
+        check(model(selected).ready) { "Install ${selected.label} first" }
+        val profile = requireNotNull(profiles.active()) { "Create and activate a voice profile first" }
+        require(supports(locale, selected)) { "The selected engine does not support this language" }
+        val settings = settingsFor(profile)
+        val mode = modeFor(selected)
+        val identity = packIdentity(selected, profile, locale, speed, settings, mode)
+        val exact = items.asSequence()
+            .filter { it.context == null && (it.rate == null || it.rate == speed) }
+            .map { it.text }.distinct().take(NavigationPackArchive.MAX_CLIPS + 1).toList()
+        require(exact.size in 1..NavigationPackArchive.MAX_CLIPS) { "Choose 1-${NavigationPackArchive.MAX_CLIPS} exact phrases" }
+        val clips = exact.mapNotNull { text ->
+            val file = preparedPhrase(selected, profile, text, locale, speed, settings, mode)
+            if (navigationCache.contains(file)) text to file.readBytes() else null
+        }
+        require(clips.isNotEmpty()) { "No exact prepared audio is available for the selected voice, speed and settings" }
+        NavigationPackArchive.write(output, identity, clips)
+    }).get()
+
+    /** Materialize only an archive whose complete identity and checksums match this device and selection. */
+    fun importPreparedNavigation(input: InputStream, speed: Int, locale: Locale = Locale.JAPAN): Int =
+        worker.submit(Callable {
+            require(speed in 25..400) { "Unsupported speech speed" }
+            val selected = backend
+            check(model(selected).ready) { "Install ${selected.label} first" }
+            val profile = requireNotNull(profiles.active()) { "Create and activate a voice profile first" }
+            require(supports(locale, selected)) { "The selected engine does not support this language" }
+            val settings = settingsFor(profile)
+            val mode = modeFor(selected)
+            val identity = packIdentity(selected, profile, locale, speed, settings, mode)
+            NavigationPackArchive.materialize(
+                input, identity, prefs.preparedNavigationMb * MIB,
+                destinationFor = { text -> preparedPhrase(selected, profile, text, locale, speed, settings, mode) },
+            )
+        }).get()
 
     class PackRecording(val item: NavigationPreparationItem, val openWave: () -> File)
 
@@ -681,8 +749,13 @@ internal class Runtime private constructor(val context: Context) {
                 }
                 val cancelled = job.inferenceStopped::get
                 trace?.worker("cache-lookup")
+                if (!job.bypassCache && !job.skipWholeNavigation && pitch == 100 &&
+                    replay(navigationCache, prepared, "Prepared navigation")) return@Runnable
+                if (job.requirePrepared) {
+                    fail(IllegalStateException("Prepared dialogue audio unavailable"))
+                    return@Runnable
+                }
                 if (!job.bypassCache && !job.skipWholeNavigation) {
-                    if (pitch == 100 && replay(navigationCache, prepared, "Prepared navigation")) return@Runnable
                     if (compatible && locale == Locale.JAPAN && prefs.learnedNavigationMb > 0 && prefs.autoLearn) {
                         val pcm = navigationClips.read(learnedKey)
                         if (pcm != null) {
@@ -856,7 +929,8 @@ internal class Runtime private constructor(val context: Context) {
                 cancelInference(job)
                 report?.source = "Offline fallback"
                 report?.hit = false
-                OfflineFallback.synthesize(context, requireNotNull(target), locale, text, speed, job.stopped::get, ::deliver)
+                OfflineFallback.synthesize(context, requireNotNull(target), locale, job.fallbackText ?: text,
+                    speed, job.stopped::get, ::deliver)
                 source = "Offline fallback"
             }
             report?.source = source
