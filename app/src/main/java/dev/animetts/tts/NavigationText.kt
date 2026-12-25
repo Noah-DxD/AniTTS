@@ -79,8 +79,8 @@ data class NavigationInstruction(val text: String, val segments: List<Navigation
  */
 object NavigationText {
     private const val SPACE = "[ 　]"
-    private const val NUMERAL = "[0-9０-９〇零一二三四五六七八九十百千.．点・]{1,14}"
-    private const val UNITS = "キロメートル|キロ|㎞|[kKｋＫ][mMｍＭ]|メートル|㍍|[mMｍＭ]"
+    internal const val NUMERAL = "[0-9０-９〇零一二三四五六七八九十百千.．点・]{1,14}"
+    internal const val UNITS = "キロメートル|キロ|㎞|[kKｋＫ][mMｍＭ]|メートル|㍍|[mMｍＭ]"
     private const val DISTANCE = "($NUMERAL)$SPACE*($UNITS)"
     private const val NAME_CHAR = "[\\p{L}\\p{Nd}々・ー‐‑－-]"
     private const val NAME = "$NAME_CHAR+(?:$SPACE$NAME_CHAR+)*"
@@ -371,7 +371,7 @@ object NavigationText {
         else -> null
     }
 
-    private fun distance(number: String, unit: String, approximate: Boolean = false): NavigationDistance? {
+    internal fun distance(number: String, unit: String, approximate: Boolean = false): NavigationDistance? {
         val value = normalizeNumber(number) ?: return null
         val kind = when (unit) {
             "メートル", "㍍", "m", "M", "ｍ", "Ｍ" -> NavigationUnit.METRES
@@ -387,7 +387,7 @@ object NavigationText {
         else -> digits.indexOf(char)
     }
 
-    private fun normalizeNumber(raw: String): String? {
+    internal fun normalizeNumber(raw: String): String? {
         val parts = raw.split('.', '．', '点', '・')
         if (parts.size > 2 || parts[0].isEmpty()) return null
         val whole = normalizeInteger(parts[0]) ?: return null

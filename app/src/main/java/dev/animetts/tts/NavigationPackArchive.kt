@@ -277,7 +277,7 @@ internal object NavigationPackArchive {
         return clips.map { it.second }
     }
 
-    private fun identity(json: JSONObject): Identity {
+    internal fun identity(json: JSONObject): Identity {
         require(keysOf(json) == identityKeys) { "Unexpected prepared identity fields" }
         fun string(name: String) = json.optString(name).takeIf(String::isNotEmpty)
             ?: throw IllegalArgumentException("Missing prepared identity field: $name")
@@ -332,12 +332,12 @@ internal object NavigationPackArchive {
     private fun keysOf(json: JSONObject): Set<String> =
         json.keys().asSequence().toSet()
 
-    private fun validateText(text: String) {
+    internal fun validateText(text: String) {
         require(text.isNotBlank() && text.length <= MAX_TEXT_LENGTH) { "Invalid prepared phrase text" }
         require(text.none { it == '\u0000' || it == '\r' || it == '\n' }) { "Prepared phrase contains control characters" }
     }
 
-    private fun parseWave(wave: ByteArray, expectedRate: Int): ByteArray {
+    internal fun parseWave(wave: ByteArray, expectedRate: Int): ByteArray {
         require(wave.size >= 44 && ascii(wave, 0) == "RIFF" && ascii(wave, 8) == "WAVE") { "Invalid prepared WAV header" }
         require(uint32(wave, 4) == wave.size.toLong() - 8L) { "Prepared WAV length mismatch" }
         var offset = 12
@@ -382,7 +382,7 @@ internal object NavigationPackArchive {
         return false
     }
 
-    private fun pcm16Wave(pcm: ByteArray, rate: Int): ByteArray {
+    internal fun pcm16Wave(pcm: ByteArray, rate: Int): ByteArray {
         val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
             put("RIFF".toByteArray(Charsets.US_ASCII))
             putInt(pcm.size + 36)

@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import tempfile
@@ -145,6 +146,11 @@ def build(model_dir, output, verify):
         final_bias.ClearField("raw_data")
         for path, model in ((head_path, head), (tail_path, tail)):
             audit_metadata(model, expected_external, file_sizes)
+            # Upstream export traces include the builder's home directory.
+            for node in model.graph.node:
+                for prop in node.metadata_props:
+                    if prop.key == "pkg.torch.onnx.stack_trace":
+                        prop.value = re.sub(r"/home/[^/\s]+/", "/work/build/", prop.value)
             data = model.SerializeToString(deterministic=True)
             path.write_bytes(data)
             onnx.checker.check_model(path)

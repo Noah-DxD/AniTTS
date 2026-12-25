@@ -277,7 +277,7 @@ internal object NavigationDialogue {
         return null
     }
 
-    private fun parse(text: String): Parsed? {
+    internal fun parse(text: String): Parsed? {
         val whole = compact(text).removeSuffix("。").removeSuffix("．").removeSuffix(".")
         if (whole.isEmpty() || whole.length > 400) return null
         if (routeRefresh.matches(whole)) return Parsed("route_refresh", emptyMap())

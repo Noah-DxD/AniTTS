@@ -11,16 +11,16 @@ import org.junit.Test
 class NavigationTextTest {
     @Test
     fun contextualStreetClauseRetainsTheExactNameAndDirection() {
-        val instruction = requireNotNull(NavigationText.parse("３００ ｍ先，青山通りを右折してください．"))
-        assertEquals("300メートル先、青山通りを右折してください。", instruction.text)
+        val instruction = requireNotNull(NavigationText.parse("３００ ｍ先，試験甲通りを右折してください．"))
+        assertEquals("300メートル先、試験甲通りを右折してください。", instruction.text)
         val (distance, street) = instruction.segments
         assertEquals(NavigationDistance("300", NavigationUnit.METRES), distance.distance)
         assertEquals("300メートル先、", distance.text)
-        assertEquals("青山通り", (street as NavigationSegment.Dynamic).name)
-        assertEquals("青山通りを右折してください。", street.text)
+        assertEquals("試験甲通り", (street as NavigationSegment.Dynamic).name)
+        assertEquals("試験甲通りを右折してください。", street.text)
         assertEquals(NavigationManeuver.TURN_RIGHT, street.maneuver)
         assertEquals(NavigationNameKind.STREET, street.kind)
-        val left = requireNotNull(NavigationText.parse("300メートル先、青山通りを左折してください。"))
+        val left = requireNotNull(NavigationText.parse("300メートル先、試験甲通りを左折してください。"))
         assertNotEquals(street.context, (left.segments.last() as NavigationSegment.Dynamic).context)
     }
 
@@ -48,14 +48,14 @@ class NavigationTextTest {
 
     @Test
     fun keepsBothConsecutiveManeuversAndTheirOriginalBreaks() {
-        val names = "この先、青山通りを四百五十メートル進み、表参道交差点で左折して、次の信号を右折してください。"
+        val names = "この先、試験甲通りを四百五十メートル進み、例示甲交差点で左折して、次の信号を右折してください。"
         val result = requireNotNull(NavigationText.parse(names))
-        assertEquals("この先、青山通りを450メートル進み、表参道交差点で左折して、次の信号を右折してください。", result.text)
+        assertEquals("この先、試験甲通りを450メートル進み、例示甲交差点で左折して、次の信号を右折してください。", result.text)
         assertEquals(
             listOf(NavigationManeuver.STRAIGHT, NavigationManeuver.TURN_LEFT, NavigationManeuver.TURN_RIGHT),
             result.segments.mapNotNull { it.maneuver },
         )
-        assertEquals(listOf("青山通り", "表参道交差点"), result.segments.filterIsInstance<NavigationSegment.Dynamic>().map { it.name })
+        assertEquals(listOf("試験甲通り", "例示甲交差点"), result.segments.filterIsInstance<NavigationSegment.Dynamic>().map { it.name })
         assertEquals("450", result.segments[1].distance?.value)
         val separate = requireNotNull(NavigationText.parse("右折です。 次の信号を左折してください。"))
         assertEquals(listOf("右折です。", "次の信号を左折してください。"), separate.segments.map { it.text })
@@ -66,11 +66,11 @@ class NavigationTextTest {
 
     @Test
     fun detectsRoadNumbersMotorwaysAndDestinationsWithoutRewritingNames() {
-        val original = "右方向です。国道２４６号を進んでください。首都高速道路に入ってください。目的地のＡＢ 東京駅に到着しました。"
+        val original = "右方向です。国道９９９号を進んでください。試験甲高速道路に入ってください。目的地のＡＢ 試験甲駅に到着しました。"
         val result = requireNotNull(NavigationText.parse(original))
         assertEquals(original, result.text)
         val dynamic = result.segments.filterIsInstance<NavigationSegment.Dynamic>()
-        assertEquals(listOf("国道２４６号", "首都高速道路", "ＡＢ 東京駅"), dynamic.map { it.name })
+        assertEquals(listOf("国道９９９号", "試験甲高速道路", "ＡＢ 試験甲駅"), dynamic.map { it.name })
         assertEquals(
             listOf(NavigationNameKind.ROAD_NUMBER, NavigationNameKind.MOTORWAY, NavigationNameKind.DESTINATION),
             dynamic.map { it.kind },
@@ -78,8 +78,8 @@ class NavigationTextTest {
         assertEquals(NavigationManeuver.ENTER_MOTORWAY, dynamic[1].maneuver)
         assertEquals(NavigationManeuver.ARRIVE, dynamic[2].maneuver)
         assertEquals(
-            "三本木",
-            (NavigationText.parse("400ｍ先、三本木方面へ進んでください。")?.segments?.last() as NavigationSegment.Dynamic).name,
+            "試験地区",
+            (NavigationText.parse("400ｍ先、試験地区方面へ進んでください。")?.segments?.last() as NavigationSegment.Dynamic).name,
         )
     }
 
@@ -114,7 +114,7 @@ class NavigationTextTest {
     fun uncertainOrMixedContentFallsBackWithoutPartialInterpretation() {
         val unsupported = listOf(
             "", "  ", "会話の途中で、右折してくださいと言いました。", "右折してください。でもこれは例です。",
-            "青山通りで左折しないでください。", "もし青山通りなら右折してください。",
+            "試験甲通りで左折しないでください。", "もし試験甲通りなら右折してください。",
             "300メートル先、右折するか左折してください。", "同じ道を進んでくださいと言われた。",
             "300メートル先、右折してください。明日は雨です。", "その後、右折してください。",
             "300メートル先、", "100メートル先、200メートル先、右折してください。",
@@ -124,8 +124,8 @@ class NavigationTextTest {
             "1.0001km先、右折してください。", "十百メートル先、左折してください。",
             "-10メートル先、左折してください。", "010メートル先、右折してください。",
             "約300メートル先、左折してください。", "ラウンドアバウトの11番目の出口から出てください。",
-            "青山通りを表参道線を450メートル進んでください。", "青山通りで表参道線を左折してください。",
-            "東京駅から京都駅方面へ進んでください。", "目的地の近くに住んでいる人に到着しました。",
+            "試験甲通りを例示甲線を450メートル進んでください。", "試験甲通りで例示甲線を左折してください。",
+            "試験甲駅から試験乙駅方面へ進んでください。", "目的地の近くに住んでいる人に到着しました。",
             "見知らぬ場所を右折してください。", "学校に到着しました。", "モールのチラシには「右折してください」と書いてあります。",
             "あ".repeat(257),
         )

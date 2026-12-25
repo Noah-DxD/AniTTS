@@ -2,6 +2,16 @@
 
 Anime Voice is an Android text-to-speech engine that generates speech on the device from text and a reference recording. It runs offline after you install a model and create a voice. This repository contains the application, build tools, and benchmark harnesses. Model downloads are separate.
 
+## Privacy handoff for contributors
+
+This branch removes identifying details from examples, test fixtures, documentation and decoder export traces. The [Phase 12 and 13 voice library](docs/voice-library.md) is in a separate commit. The cleanup preserves the navigation rules and the prepared audio formats.
+
+Use only fictional places and synthetic prompts in tests, examples and benchmarks. Never restore old identifiers, even in regression tests, deny lists or commit messages. Use environment variables for local paths. Keep personal recordings, real routes, coordinates, account names, device identifiers, logs and screenshots out of Git and shared archives.
+
+For Phase 10, review the privacy commit when integrating in your own checkout. Preserve these substitutions during conflict resolution. Older branches and commit history still contain earlier material. Do not copy fixtures from them.
+
+## Application overview
+
 | Home and Android TTS setup | Model manager | Speech preview |
 | --- | --- | --- |
 | ![Anime Voice home on a fresh demo installation](docs/screenshots/home.png) | ![Anime Voice model manager before download](docs/screenshots/models.png) | ![Anime Voice Japanese text preview controls](docs/screenshots/test.png) |
@@ -33,7 +43,7 @@ All listed engines use CPU inference. The language column describes the app's ex
 
 ## Install the app and a model
 
-1. On an **ARM64 device running Android 10 or later**, download the ARM64 APK and `SHA256SUMS.txt` from the same GitHub release. For v0.9.1, use `Get-FileHash .\AniTTS-v0.9.1-arm64-v8a.apk -Algorithm SHA256` on Windows to compare the hash. On Linux run `sha256sum -c SHA256SUMS.txt` beside both downloaded files. Open the APK on the device or use `adb install -r AniTTS-v0.9.1-arm64-v8a.apk`. [GitHub downloads](https://github.com/Noah-DxD/AniTTS/releases)
+1. On an **ARM64 device running Android 10 or later**, download the ARM64 APK and `SHA256SUMS.txt` from the same GitHub release. For v0.9.1, use `Get-FileHash .\AniTTS-v0.9.1-arm64-v8a.apk -Algorithm SHA256` on Windows to compare the hash. On Linux run `sha256sum -c SHA256SUMS.txt` beside both downloaded files. Open the APK on the device or use `adb install -r AniTTS-v0.9.1-arm64-v8a.apk`. [GitHub downloads](../../releases)
 2. In **Anime Voice → Models**, tap the model name, pick a pack and choose **Download or resume**. Allow room for installation staging and the completed pack. When installation completes, select the engine under **Settings → AI engine**.
 3. For an offline install, place the exact files for one pack in a single folder or a flat ZIP. Keep ONNX sidecars beside their graphs. Copy the folder or ZIP to the phone and use **Import local directory** or **Import local ZIP** for that pack. The app checks pinned filenames, sizes and SHA-256 digests. [Fish INT8 files](https://huggingface.co/crobs808/voicex-s1mini-onnx/tree/d4190d8a5741586f4e4253ff358e8d5e90c33bb5/int8) · [Pocket Q8 and BF16 files](https://huggingface.co/BricksDisplay/Pocket-TTS-ja-GGUF/tree/91b310ef9615d6ae585b38ef67a9e9e9a0f0a42d) · [Qwen GGUF files](https://huggingface.co/BricksDisplay/Qwen3-TTS-12Hz-0.6B-GGUF/tree/9e8a80cfb3b3ecf273e3f4f6ae6f634c88d5787b)
 
@@ -63,7 +73,7 @@ Open **Home → Android TTS settings** and select **Anime Voice** as the preferr
 
 Open **Home → Navigation voices** or **Settings → Navigation voices and cache**. Select the active voice, language, and speech speed. For Japanese, select phrase categories and distance coverage, or import a list of street names for left and right turn contexts. You can also import or enter complete instructions in any language exposed by the selected engine. Prepared speech is scoped to the selected voice, engine, language, speed, and synthesis settings.
 
-Preparation runs locally in the background. Live TTS takes priority, and **Resume preparation** picks up the missing phrases. Prepared audio persists under a configurable 64 MiB default budget. Learned clips use a separate 32 MiB default budget with least-recently-used eviction. Longer items are skipped if they exceed preparation time or audio duration limits and can be retried on resume.
+Preparation runs locally in the background. Live TTS takes priority, and **Resume preparation** picks up the missing phrases. Prepared audio uses available space with a 64 MiB reserve. For large libraries and long instructions, use [PC generation and checked import](docs/voice-library.md). Learned clips use a separate 32 MiB default budget with least-recently-used eviction. Longer items are skipped if they exceed preparation time or audio duration limits and can be retried on resume.
 
 Enable **Hybrid navigation (experimental)** to try compatible Japanese clips with Fish or Qwen. Exact prepared instructions have priority. If a live request needs a pending or unseen name, AniTTS synthesizes the complete request. To hear a proposed clip first, use **Preview named clauses**, then **Review cached names → Listen → Approve clip** when its spoken name and maneuver are correct. Use **Play as Android navigation** and **Play full AI synthesis** to compare paths, and **Save last preview WAV** to keep a local sample. [Navigation guide, budgets, and app compatibility](docs/V0.9-HYBRID-NAVIGATION.md)
 
@@ -79,7 +89,9 @@ Two repeated WeGo requests reached the Android callback in 12 ms each in a stati
 
 ## Google Maps integration
 
-On-device Japanese dialogue rewriting and identity-bound prepared-audio archives are shared with the [a54-android-lab](https://github.com/Noah-DxD/a54-android-lab) Google Maps research project. The Phase 6 prototype uses the patched Maps package `app.morphe.android.apps.maps` and a prepared archive on an unrooted device; the research repository documents the Maps 26.44 TTS patch, installation and configuration steps, and known limitations. See the [Phase 6 integration report](https://github.com/Noah-DxD/a54-android-lab/blob/main/MapsResearch/reports/phase6.md).
+[Generate an indexed Japanese voice library on a PC](docs/voice-library.md) with the existing Fish model. Kaoruko can rotate whole sentences and recordings, including context-specific delivery and exact-source fallback.
+
+On-device Japanese dialogue rewriting and identity-bound prepared-audio archives are shared with the a54-android-lab Google Maps research project. The Phase 6 prototype uses the patched Maps package `app.morphe.android.apps.maps` and a prepared archive on an unrooted device; the research repository documents the Maps 26.44 TTS patch, installation and configuration steps, and known limitations. See the Phase 6 integration report (`a54-android-lab/MapsResearch/reports/phase6.md`).
 
 - To use this path, select a spoken dialogue profile under **Navigation voices**, prepare or import the exact complete instructions in **Navigation**, and keep original Maps guidance available as the fallback for unprepared cues.
 - Google Maps still requires the patched side-by-side client and MicroG-RE; unmodified Maps does not use AniTTS.

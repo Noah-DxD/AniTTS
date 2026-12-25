@@ -110,12 +110,12 @@ class NavigationDialogueTest {
 
     @Test fun motorwayRoadAndExitArePreservedOrFallBackWithoutLoss() {
         assertEquals(
-            "首都高速道路の3番出口を出てね。",
-            NavigationDialogue.transform("首都高速道路の3番出口を出てください。", "kaoruko").text,
+            "試験甲高速道路の3番出口を出てね。",
+            NavigationDialogue.transform("試験甲高速道路の3番出口を出てください。", "kaoruko").text,
         )
         assertEquals(
-            "首都高速道路に入って進んでね。",
-            NavigationDialogue.transform("首都高速道路に入ってください。", "kaoruko").text,
+            "試験甲高速道路に入って進んでね。",
+            NavigationDialogue.transform("試験甲高速道路に入ってください。", "kaoruko").text,
         )
         assertEquals(
             "高速道路を出てね。",
@@ -128,7 +128,7 @@ class NavigationDialogueTest {
         assertTrue(result.reason, result.reason.contains("omitted distance"))
 
         val rich = listOf(
-            "首都高速道路を東京料金所で出て、その先は一般道です。",
+            "試験甲高速道路を試験甲料金所で出て、その先は一般道です。",
             "高速道路を出ずにそのまま進んでください。",
             "有料道路の料金所を通過してから出口を出てください。",
         )

@@ -36,7 +36,7 @@ Use the debug APK, instrumentation APK and independent probe from the [build gui
 Set `$navigationVoice` and `$alternateVoice` to two local Android voice names. The probe writes WAVs to its debug app's private `files` directory. Assign a unique output prefix for each run. Keep the results and any local profile identifiers outside Git.
 
 ```powershell
-adb shell am instrument -w -r -e sampleRate 44100 -e timeout 180 -e trace true -e bypassCache true -e repetitions 2 -e outputPrefix fish-mixed -e voice $navigationVoice -e followupVoice $alternateVoice -e text '橋を渡った先を左折してください。' -e followup 'この先、青山通りを四百五十メートル進み、表参道交差点で左折して、次の信号を右折してください。' dev.animetts.probe/.TtsProbe
+adb shell am instrument -w -r -e sampleRate 44100 -e timeout 180 -e trace true -e bypassCache true -e repetitions 2 -e outputPrefix fish-mixed -e voice $navigationVoice -e followupVoice $alternateVoice -e text '橋を渡った先を左折してください。' -e followup 'この先、試験甲通りを四百五十メートル進み、例示甲交差点で左折して、次の信号を右折してください。' dev.animetts.probe/.TtsProbe
 adb shell am instrument -w -r -e sampleRate 44100 -e timeout 180 -e trace true -e bypassCache true -e outputPrefix fish-cancel -e voice $alternateVoice -e cancel true -e cancelAfterPcm true -e text '次の交差点で左折して、駅前の広場まで進んでください。' dev.animetts.probe/.TtsProbe
 adb logcat -d -v threadtime -s AniTtsTrace:I
 ```

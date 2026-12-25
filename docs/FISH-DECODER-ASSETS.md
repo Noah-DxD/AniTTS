@@ -2,6 +2,8 @@
 
 The stateful decoder uses two ONNX graph templates derived from the [pinned S1-mini INT8 export](https://huggingface.co/crobs808/voicex-s1mini-onnx/tree/d4190d8a5741586f4e4253ff358e8d5e90c33bb5/int8). The templates carry graph structure, tensor names and shapes, slice indices, and fixed arithmetic constants. All learned parameter bytes are read from the locally installed Fish model. The [existing model terms and attributions](../THIRD_PARTY_NOTICES.md) apply to the derived graph templates as CC BY-NC-SA 4.0 adaptations. Credit Fish Audio and crobs808 for the model and conversion.
 
+The asset builder replaces home-directory prefixes in export stack traces with a generic build path before hashing the templates. The graph operations, external tensor references and model revision are unchanged.
+
 ## Installed file contract
 
 The APK asset directory `fish-dac/` contains a manifest and two ONNX protobufs with the extension `.pb`. Android copies the verified assets to the installed model directory under these names.

@@ -9,7 +9,7 @@ import java.util.concurrent.CancellationException
 class NavigationSynthesisTest {
     private val rate = 24_000
     private val prefix = NavigationSegment.Fixed("300メートル先、")
-    private val named = NavigationSegment.Dynamic("青山通りを右折してください。", "青山通り", "street/turn-right/object")
+    private val named = NavigationSegment.Dynamic("試験甲通りを右折してください。", "試験甲通り", "street/turn-right/object")
     private val instruction = NavigationInstruction(prefix.text + named.text, listOf(prefix, named))
 
     @Test fun requiresAllFixedClipsBeforeOpeningTheModel() {

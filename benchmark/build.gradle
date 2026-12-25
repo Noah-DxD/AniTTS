@@ -6,7 +6,12 @@ kotlin { jvmToolchain(17) }
 sourceSets.main.kotlin.srcDir '../app/src/main/java/dev/animetts/engine'
 sourceSets.main.kotlin.srcDir '../tools/benchmark-common'
 sourceSets.main.kotlin.srcDir '../app/src/main/java/dev/animetts/storage'
+sourceSets.main.kotlin.srcDir '../app/src/main/java/dev/animetts/tts'
 sourceSets.main.kotlin.exclude { element ->
+    (element.file.parentFile.name == 'tts' && element.file.name.endsWith('.kt') &&
+        !(element.file.name in ['NavigationDialogue.kt', 'NavigationPackArchive.kt', 'NavigationText.kt',
+            'NavigationCatalog.kt', 'NavigationPreparation.kt', 'NavigationSynthesis.kt', 'NavigationPcm.kt',
+            'NavigationVariations.kt', 'NavigationReading.kt', 'NavigationLibrary.kt', 'AudioCache.kt'])) ||
     element.file.parentFile.name == 'pocket' ||
     element.file.name in ['BackendAdapters.kt', 'InferenceBackend.kt'] ||
     (element.file.parentFile.name == 'storage' && element.file.name.endsWith('.kt') &&
@@ -17,7 +22,8 @@ application {
     applicationDefaultJvmArgs = ['-Xmx2400m', '-XX:MaxDirectMemorySize=2g']
 }
 dependencies {
-    implementation "com.microsoft.onnxruntime:onnxruntime:${rootProject.ext.ortVersion}"
+    def runtimeArtifact = providers.gradleProperty('voiceCuda').orNull == 'true' ? 'onnxruntime_gpu' : 'onnxruntime'
+    implementation "com.microsoft.onnxruntime:${runtimeArtifact}:${rootProject.ext.ortVersion}"
     implementation 'org.json:json:20240303'
     testImplementation 'junit:junit:4.13.2'
 }

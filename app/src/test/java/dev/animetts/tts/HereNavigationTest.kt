@@ -96,13 +96,13 @@ class HereNavigationTest {
 
     @Test
     fun roadNumbersAndNamesCannotBypassClipReview() {
-        val first = parse("国道２４６号を１５０メートル進んだ後、青山通りで左折して、再び左車線を通行します。")
-        assertEquals("国道２４６号を百五十メートル進んだ後、青山通りで左折して、再び左車線を通行します。", first.text)
+        val first = parse("国道９９９号を１５０メートル進んだ後、試験甲通りで左折して、再び左車線を通行します。")
+        assertEquals("国道９９９号を百五十メートル進んだ後、試験甲通りで左折して、再び左車線を通行します。", first.text)
         val roads = first.segments.filterIsInstance<NavigationSegment.Dynamic>()
-        assertEquals(listOf("国道２４６号", "青山通り"), roads.map { it.name })
+        assertEquals(listOf("国道９９９号", "試験甲通り"), roads.map { it.name })
         assertEquals(listOf(NavigationNameKind.ROAD_NUMBER, NavigationNameKind.STREET), roads.map { it.kind })
         assertEquals(NavigationDistance("150", NavigationUnit.METRES), roads.first().distance)
-        val second = parse("150メートル進んだ後、青山通りを右折して、再び右車線を通行します。")
+        val second = parse("150メートル進んだ後、試験甲通りを右折して、再び右車線を通行します。")
         assertNotEquals(roads.last().context, (second.segments[1] as NavigationSegment.Dynamic).context)
         for (parsed in listOf(first, second)) {
             assertSame(parsed, parsed.preferPreparedTail { error("A name must go through review") })
@@ -117,8 +117,8 @@ class HereNavigationTest {
             "右折して、再び左車線を通行しません。", "右折して、再び左車線を通行するか決めてください。",
             "右折して、左か右車線を通行します。", "右折して、再び再び右折します。",
             "150メートル進んだ後、右折しますか。", "百五十メートル進んだ後、右折しないで、左折します。",
-            "右折して、再び右車線を通行しますと彼は言った。", "再び青山通りを左折します。",
-            "150メートル進んだ後青山通りで左折します。", "百百メートル進んだ後、左折します。",
+            "右折して、再び右車線を通行しますと彼は言った。", "再び試験甲通りを左折します。",
+            "150メートル進んだ後試験甲通りで左折します。", "百百メートル進んだ後、左折します。",
             "一五十メートル進んだ後、左折します。", "一5〇メートル進んだ後、右折します。",
             "一万メートル進んだ後、左折します。", "１．２．５km進んだ後、左折します。",
             "1,5km進んだ後、右折します。", "1.0010km進んだ後、左折します。",

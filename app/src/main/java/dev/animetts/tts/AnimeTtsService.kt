@@ -120,7 +120,11 @@ class AnimeTtsService : TextToSpeechService() {
             if (!ownRequest && request.pitch == 100 && locale == Locale.JAPAN &&
                 NavigationCallers.accepted(caller, debug) && rt.prefs.dialogueProfile != "original") {
                 val selectedProfile = rt.prefs.dialogueProfile
-                val result = runCatching { NavigationDialogue.transform(incoming, selectedProfile) }.getOrElse {
+                val indexed = selectedProfile == "kaoruko" && rt.hasBankFor(profileId)
+                if (indexed) job.kaorukoSource = incoming
+                // The worker needs the exact original for both indexed lookup and fallback.
+                val result = if (indexed) NavigationDialogue.Result(incoming, incoming, selectedProfile,
+                    reason = "indexed lookup") else runCatching { NavigationDialogue.transform(incoming, selectedProfile) }.getOrElse {
                     NavigationDialogue.Result(incoming, incoming, selectedProfile, reason = "transform error")
                 }
                 if (result.changed && rt.exactPreparedFor(result.text, request.speechRate, profileId)) {

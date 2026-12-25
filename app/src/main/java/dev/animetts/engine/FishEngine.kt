@@ -36,6 +36,9 @@ class FishEngine(
     private var lastVoice: LongArray? = null
     private var cachedVoice: OrtSession.Result? = null
     private var vocoderProfile: File? = null
+    internal var offlineDecode = false
+    // Desktop workers can opt individual graphs into a provider before the session is opened.
+    internal var configureSession: ((String, OrtSession.SessionOptions) -> Unit)? = null
     internal var nativeStageObserver: ((name: String?, opening: Boolean) -> Unit)? = null
     internal var acousticFrameObserver: ((LongArray) -> Unit)? = null
     internal var allocateSharedSlowCache: ((Int) -> FishKvAllocation)? = null
@@ -64,6 +67,7 @@ class FishEngine(
                 else -> File(modelDir, "$name.onnx")
             }
             observeNativeStage(name, opening = true) {
+                configureSession?.invoke(name, options)
                 environment.createSession(graph.absolutePath, options)
             }.also {
                 graphTiming?.invoke(name, true, System.nanoTime() - started)
@@ -268,7 +272,8 @@ class FishEngine(
                 emitted = generated
             }
             val firstBlock = if (usePrefix) 4 else 8
-            var nextEmission = firstBlock
+            // Batch jobs need only the final waveform. Skip repeated causal prefix decoding.
+            var nextEmission = if (offlineDecode && stream == null) CONTEXT else firstBlock
             while (length + generated < CONTEXT) {
                 checkCancelled(cancelled)
                 val state = checkNotNull(slow)

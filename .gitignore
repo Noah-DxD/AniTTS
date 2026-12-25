@@ -67,6 +67,9 @@ weights/
 *.npz
 *.bin
 *.wav
+*.pcm
+*.anv
+*.anv.jsonl
 *.mp3
 *.m4a
 *.aac

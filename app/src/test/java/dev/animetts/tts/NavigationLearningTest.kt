@@ -118,7 +118,7 @@ class NavigationLearningTest {
         val parts = requireNotNull(NavigationText.parse(prompt)).segments
         assertEquals("missing distance clause", navigationMiss(parts.first()))
         assertEquals("missing maneuver clause", navigationMiss(parts.last()))
-        val street = NavigationSegment.Dynamic("青山通りを右折します。", "青山通り", "turn")
+        val street = NavigationSegment.Dynamic("試験甲通りを右折します。", "試験甲通り", "turn")
         assertEquals("missing named clause", navigationMiss(street))
         assertEquals("unapproved named recording", navigationMiss(street, true))
     }

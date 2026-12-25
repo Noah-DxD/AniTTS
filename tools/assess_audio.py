@@ -1,12 +1,13 @@
 """Offline, desktop-only Japanese ASR and speaker comparison for the benchmark WAVs."""
 import argparse
 import csv
+import hashlib
 import json
+import re
 import subprocess
+import unicodedata
+import wave
 from pathlib import Path
-
-import numpy as np
-import sherpa_onnx
 
 
 def read_audio(path, ffmpeg, seconds=None):
@@ -14,30 +15,85 @@ def read_audio(path, ffmpeg, seconds=None):
     if seconds is not None:
         args.extend(["-t", str(seconds)])
     args.extend(["-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "-"])
+    import numpy as np
     return np.frombuffer(subprocess.check_output(args), dtype="<f4")
+
+
+def spoken_form(text):
+    # Keep order, decimals, units, timing and every direction. Homophones and other
+    # uncertain equivalences go to review. ASR alone is not proof of correct speech.
+    return re.sub(r"[\s、。！？!?]+", "", unicodedata.normalize("NFKC", text))
+
+
+def assess_bank(manifest, directory, recognize_pcm, output):
+    seen = {}
+    rejected = 0
+    with manifest.open(encoding="utf-8-sig") as rows, output.open("x", encoding="utf-8") as checks:
+        for line in rows:
+            row = json.loads(line)
+            key, digest, text = row["key"], row["sha256"], row["sentence"]
+            if not re.fullmatch("[0-9a-f]{64}", key) or not text:
+                raise ValueError("Invalid voice manifest")
+            if key in seen:
+                if seen[key] != (digest, text):
+                    raise ValueError("Conflicting voice key")
+                continue
+            path = directory / (key + ".wav")
+            with wave.open(str(path), "rb") as wav:
+                if (wav.getframerate(), wav.getsampwidth(), wav.getnchannels()) != (44100, 2, 1):
+                    raise ValueError("Wrong audio format")
+                pcm = wav.readframes(44100 * 30 + 1)
+            if not 0 < len(pcm) <= 44100 * 60 or hashlib.sha256(pcm).hexdigest() != digest:
+                raise ValueError("Stale or corrupt WAV")
+            recognized = recognize_pcm(pcm)
+            match = bool(spoken_form(text)) and spoken_form(text) == spoken_form(recognized)
+            rejected += int(not match)
+            seen[key] = digest, text
+            checks.write(json.dumps(dict(key=key, sha256=digest, sentence=text,
+                                         recognized=recognized, passed=match), ensure_ascii=False) + "\n")
+    if not seen:
+        raise ValueError("No recordings")
+    return rejected
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--asr", type=Path, required=True, help="SenseVoice July 2024 INT8 directory")
-    p.add_argument("--speaker", required=True, help="WeSpeaker ResNet34 LM ONNX")
+    p.add_argument("--speaker", help="WeSpeaker ResNet34 LM ONNX")
     p.add_argument("--ffmpeg", default="ffmpeg")
-    p.add_argument("--references", type=Path, required=True)
+    p.add_argument("--references", type=Path)
+    p.add_argument("--bank", type=Path, help="Indexed library review JSONL. --results holds the WAVs")
+    p.add_argument("--checks", type=Path, help="New output JSONL for --bank")
     p.add_argument("--results", type=Path, required=True)
     p.add_argument("--plan", type=Path, help="Matrix JSON, defaults to matrix.json in the reference directory")
     args = p.parse_args()
-    plan = json.loads((args.plan or args.references / "matrix.json").read_text(encoding="utf-8"))
+    if args.bank and not args.checks:
+        p.error("--bank requires --checks")
+    if not args.bank and not (args.references and args.speaker):
+        p.error("Matrix assessment requires --references and --speaker")
+    import numpy as np
+    import sherpa_onnx
     recognizer = sherpa_onnx.OfflineRecognizer.from_sense_voice(
         model=str(args.asr / "model.int8.onnx"), tokens=str(args.asr / "tokens.txt"),
         language="ja", use_itn=True, num_threads=4, provider="cpu")
-    extractor = sherpa_onnx.SpeakerEmbeddingExtractor(
-        sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=args.speaker, num_threads=4, provider="cpu"))
 
-    def recognize(samples):
+    def recognize(samples, rate=16000):
         stream = recognizer.create_stream()
-        stream.accept_waveform(16000, samples)
+        stream.accept_waveform(rate, samples)
         recognizer.decode_stream(stream)
         return stream.result.text
+
+    if args.bank:
+        def recognize_pcm(pcm):
+            return recognize(np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768, 44100)
+
+        rejected = assess_bank(args.bank, args.results, recognize_pcm, args.checks)
+        print(f"{rejected} recording(s) require review")
+        return int(rejected != 0)
+
+    plan = json.loads((args.plan or args.references / "matrix.json").read_text(encoding="utf-8"))
+    extractor = sherpa_onnx.SpeakerEmbeddingExtractor(
+        sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=args.speaker, num_threads=4, provider="cpu"))
 
     def embed(samples):
         stream = extractor.create_stream()
@@ -78,4 +134,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

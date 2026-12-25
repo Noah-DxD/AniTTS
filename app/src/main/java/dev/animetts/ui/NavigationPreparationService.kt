@@ -144,7 +144,7 @@ class NavigationPreparationService : Service() {
                 if (state.progress.skipped == 0) {
                     synchronized(lock) { plan(this).delete() }
                     "Navigation pack ready"
-                } else "${state.progress.skipped} clips could not be prepared · resume to retry"
+                } else "${state.progress.skipped} skipped (${state.progress.timeouts} timed out) · use PC generation for long phrases"
             } catch (_: CancellationException) {
                 "Preparation paused · completed audio is saved"
             } catch (_: Exception) {

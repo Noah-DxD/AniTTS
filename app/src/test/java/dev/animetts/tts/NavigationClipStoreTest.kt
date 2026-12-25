@@ -19,7 +19,7 @@ class NavigationClipStoreTest {
         "voice-a", NavigationClipStore.referenceIdentity("audio", "これは参照です。"), "FISH",
         "revision-a", "dac-stateful-transformer-shared", "ja-JP", 100, 100, 44_100, "seed=42"
     )
-    private val original = NavigationClipStore.Key(identity, "青山通りを右折してください。", "street-right-object")
+    private val original = NavigationClipStore.Key(identity, "試験甲通りを右折してください。", "street-right-object")
     private val signal = ByteArray(256) { it.toByte() }
     private val budget = 32_768L
 
@@ -41,7 +41,7 @@ class NavigationClipStoreTest {
 
     @Test fun exactContextAndEveryVoiceSettingIsolateClips() {
         val store = NavigationClipStore(folder.root)
-        assertTrue(store.put(original, LEARNED, signal, budget, "street", "青山通り"))
+        assertTrue(store.put(original, LEARNED, signal, budget, "street", "試験甲通り"))
         assertArrayEquals(signal, store.read(original))
         val incompatible = listOf(
             identity.copy(profileId = "voice-b"), identity.copy(referenceId = "re-enrolled"),
@@ -52,16 +52,16 @@ class NavigationClipStoreTest {
             identity.copy(settings = "seed=43")
         )
         for (different in incompatible) assertNull(store.read(original.copy(identity = different)))
-        assertNull(store.read(original.copy(text = "青山通りを左折してください。")))
-        assertNull(store.read(original.copy(text = "青山通りを右折してください")))
+        assertNull(store.read(original.copy(text = "試験甲通りを左折してください。")))
+        assertNull(store.read(original.copy(text = "試験甲通りを右折してください")))
         assertNull(store.read(original.copy(context = "street-right-destination")))
     }
 
     @Test fun exactReferenceTranscriptParticipatesWithoutStorageOfOriginalTranscript() {
-        val same = NavigationClipStore.referenceIdentity("audio", "青山通り")
-        assertEquals(same, NavigationClipStore.referenceIdentity("audio", "青山通り"))
-        assertTrue(same != NavigationClipStore.referenceIdentity("audio", "青山通り。"))
-        assertTrue(same != NavigationClipStore.referenceIdentity("other-audio", "青山通り"))
+        val same = NavigationClipStore.referenceIdentity("audio", "試験甲通り")
+        assertEquals(same, NavigationClipStore.referenceIdentity("audio", "試験甲通り"))
+        assertTrue(same != NavigationClipStore.referenceIdentity("audio", "試験甲通り。"))
+        assertTrue(same != NavigationClipStore.referenceIdentity("other-audio", "試験甲通り"))
         assertTrue(NavigationClipStore.referenceIdentity("a", "bc") != NavigationClipStore.referenceIdentity("ab", "c"))
         val store = NavigationClipStore(folder.root)
         assertTrue(store.put(original, PREPARED, signal, budget))
@@ -72,13 +72,13 @@ class NavigationClipStoreTest {
     @Test fun preparedAndLearnedEntriesPersistAndPreparedWins() {
         val store = NavigationClipStore(folder.root)
         val preparedPcm = ByteArray(256) { 0 }
-        assertTrue(store.put(original, LEARNED, signal, budget, "street", "青山通り"))
-        assertTrue(store.put(original, PREPARED, preparedPcm, budget, "route", "青山通り"))
+        assertTrue(store.put(original, LEARNED, signal, budget, "street", "試験甲通り"))
+        assertTrue(store.put(original, PREPARED, preparedPcm, budget, "route", "試験甲通り"))
 
         val reopened = NavigationClipStore(folder.root)
         val rows = reopened.entries("voice-a")
         assertEquals(setOf("street", "route"), rows.map { it.category }.toSet())
-        assertEquals(listOf("青山通り", "青山通り"), rows.map { it.label })
+        assertEquals(listOf("試験甲通り", "試験甲通り"), rows.map { it.label })
         assertTrue(rows.all { it.key == original })
         assertArrayEquals(preparedPcm, reopened.read(original))
         assertEquals(1, reopened.clear(PREPARED, "voice-a", "route"))
@@ -90,8 +90,8 @@ class NavigationClipStoreTest {
     @Test fun learnedLruAndLowerQuotaLeavePreparedClipsUntouched() {
         var timestamp = 1_750_000_000_000L
         val store = NavigationClipStore(folder.root) { timestamp.also { timestamp += 1000 } }
-        val newer = original.copy(text = "甲州街道を右折してください。")
-        val added = original.copy(text = "外堀通りを右折してください。")
+        val newer = original.copy(text = "試験甲街道を右折してください。")
+        val added = original.copy(text = "試験丙通りを右折してください。")
         assertTrue(store.put(original, LEARNED, signal, budget))
         assertTrue(store.put(newer, LEARNED, signal, budget))
         assertTrue(store.put(newer, PREPARED, signal, budget))

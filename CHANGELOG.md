@@ -130,7 +130,7 @@ This history records public releases and earlier development milestones.
 - Published the first ARM64 Android release.
 - Added experimental Pocket Japanese Q8 and Qwen3-TTS 0.6B Base GGUF beside Fish S1-mini INT8.
 - Added independently installable model packs, per-engine voice conditioning, cold and warm comparisons, and an external Android TTS client probe.
-- Included local voice creation, profile import and export, preview playback and WAV export. [v0.2.0 release](https://github.com/Noah-DxD/AniTTS/releases/tag/v0.2.0) · [Baseline tests](docs/BENCHMARKS.md)
+- Included local voice creation, profile import and export, preview playback and WAV export. [v0.2.0 release](../../releases/tag/v0.2.0) · [Baseline tests](docs/BENCHMARKS.md)
 
 ## 0.1.0 development milestone
 
@@ -139,11 +139,11 @@ This history records public releases and earlier development milestones.
 - Established the Fish S1-mini INT8 CPU baseline with a standalone ARM64 build, local voice conditioning and Android system TTS.
 - Set up the model and profile storage layout used by later builds. [Fish inference](docs/INFERENCE.md)
 
-[0.9.1]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.9.1
-[0.9.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.9.0
-[0.8.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.8.0
-[0.7.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.7.0
-[0.6.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.6.0
-[0.5.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.5.0
-[0.4.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.4.0
-[0.2.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.2.0
+[0.9.1]: ../../releases/tag/v0.9.1
+[0.9.0]: ../../releases/tag/v0.9.0
+[0.8.0]: ../../releases/tag/v0.8.0
+[0.7.0]: ../../releases/tag/v0.7.0
+[0.6.0]: ../../releases/tag/v0.6.0
+[0.5.0]: ../../releases/tag/v0.5.0
+[0.4.0]: ../../releases/tag/v0.4.0
+[0.2.0]: ../../releases/tag/v0.2.0

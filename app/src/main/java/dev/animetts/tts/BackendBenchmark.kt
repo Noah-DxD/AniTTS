@@ -29,7 +29,7 @@ internal object BackendBenchmark {
     val presets = listOf(
         "Short left turn" to "左折してください。",
         "Navigation with a distance" to DEFAULT_SENTENCE,
-        "Long navigation with place names" to "この先、青山通りを四百五十メートル進み、表参道交差点で左折して、次の信号を右折してください。",
+        "Long navigation with place names" to "この先、試験甲通りを四百五十メートル進み、例示甲交差点で左折して、次の信号を右折してください。",
         "Conversation" to "今日は少し早く帰れそうです。帰りに駅の近くでパンを買っていきますね。",
         "Expressive" to EXPRESSIVE_SENTENCE
     )

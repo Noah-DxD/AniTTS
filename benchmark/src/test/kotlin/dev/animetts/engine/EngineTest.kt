@@ -21,9 +21,9 @@ class EngineTest {
         assertArrayEquals(intArrayOf(64817, 99699, 134093, 1773), t.encode("右折してください。"))
         assertArrayEquals(intArrayOf(18, 15, 15, 38750, 83377, 32610, 60726, 5373, 77559, 99699, 134093, 1773), t.encode("300メートル先、左折してください。"))
         assertArrayEquals(intArrayOf(27, 91, 64476, 25, 15, 91, 29), t.speaker())
-        assertArrayEquals(intArrayOf(19389, 2115, 8630, 451, 25173, 896, 89, 3172, 5356, 68395, 10269, 26397, 13), t.encode("Turn left onto Nieuwezijds Voorburgwal."))
+        assertArrayEquals(intArrayOf(19389, 2115, 8630, 13383, 6686, 13), t.encode("Turn left onto Example Street."))
         assertArrayEquals(intArrayOf(80788, 916, 220, 17, 20, 15, 22962, 7746, 2577, 13, 198, 32571, 126263, 1773), t.encode("Ga over 250 meter linksaf.\n次へ。"))
-        assertArrayEquals(intArrayOf(144236, 320, 56521, 8, 78919, 100540, 133054, 139173, 134557, 197, 119158, 227, 22441, 24562, 1773), t.encode("😊 (happy) 新宿ＡＢＣ\t駅　前。"))
+        assertArrayEquals(intArrayOf(144236, 320, 56521, 8, 8908, 102, 99, 101851, 241, 133054, 139173, 134557, 197, 119158, 227, 22441, 24562, 1773), t.encode("😊 (happy) 試験ＡＢＣ\t駅　前。"))
     }
 
     @Test fun packedPromptContainsOrderedReferenceFramesAndTranscript() {
