@@ -33,6 +33,8 @@ jobs:
           ./experiments/pocket/fetch.ps1 -RuntimeOnly
           ./experiments/pocket/build-native.ps1 -Ndk $ndk
           ./experiments/pocket/package-native.ps1 -Ndk $ndk
+      - name: Build the ARM64 navigation decoder
+        run: python3 tools/build-opus.py --ndk "$ANDROID_HOME/ndk/28.1.13356709"
       - name: Fetch tokenizer fixtures for parity tests
         shell: pwsh
         run: ./tools/fetch-int8.ps1 -TokenizerOnly
@@ -40,7 +42,7 @@ jobs:
         env:
           FISH_MODEL_DIR: ${{ github.workspace }}/.work/model
         run: |
-          bash gradlew --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest :benchmark:test :probe:testDebugUnitTest :probe:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease
+          bash gradlew --no-daemon -PfastOpus=true :app:testDebugUnitTest :app:testReleaseUnitTest :benchmark:test :probe:testDebugUnitTest :probe:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease
           python3 -m unittest discover -s tools -p test_navigation_corpus.py
       - name: Verify ARM64 APK contents
         shell: pwsh

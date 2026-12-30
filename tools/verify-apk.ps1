@@ -6,9 +6,10 @@ $assetsRoot = (Resolve-Path "$PSScriptRoot/../app/src/main/assets").Path
 $assets = @('model-int8.json', 'model-pocket.json', 'model-pocket-bf16.json', 'model-pocket-mixed.json', 'model-qwen.json')
 $assets += @('fish-dac/manifest.json', 'fish-dac/head-kv.pb', 'fish-dac/vocoder-state.pb')
 $assets += @('fish-projection.json', 'fish-shared-slow.json')
+$assets += @('navigation/google-maps-ja.txt', 'licenses/libopus.txt')
 $assets += Get-ChildItem -LiteralPath "$assetsRoot/licenses" -File -Filter '*.txt' | ForEach-Object { "licenses/$($_.Name)" }
 $libraries = @(
-    'libanimetts_pocket.so', 'libcodec.so', 'libggml-base.so', 'libggml-cpu.so',
+    'libanitts_opus.so', 'libanimetts_pocket.so', 'libcodec.so', 'libggml-base.so', 'libggml-cpu.so',
     'libggml-vulkan.so', 'libggml.so', 'libonnxruntime.so', 'libonnxruntime4j_jni.so',
     'libttsbackbone.so'
 )
@@ -29,8 +30,19 @@ try {
             throw "Prohibited APK entry: $($entry.FullName)"
         }
     }
+    # libopus can embed absolute source paths in its diagnostic strings.
+    $stream = $zip.GetEntry('lib/arm64-v8a/libanitts_opus.so').Open()
+    $reader = [IO.StreamReader]::new($stream, [Text.Encoding]::ASCII, $false)
+    try {
+        if ($reader.ReadToEnd() -match '(?:[A-Z]:[\\/]|/(?:home|Users)/)[^\x00\r\n]{0,512}[\\/]opus[\\/][^\x00\r\n]+\.[ch]\x00') {
+            throw 'Absolute build path in the Opus decoder. Rebuild with the source path mapping enabled.'
+        }
+    } finally { $reader.Dispose() }
     foreach ($asset in $assets) {
-        $expectedHash = (Get-FileHash -LiteralPath "$assetsRoot/$asset").Hash
+        $source = if ($asset -eq 'licenses/libopus.txt') {
+            "$PSScriptRoot/../.work/opus-android/assets/$asset"
+        } else { "$assetsRoot/$asset" }
+        $expectedHash = (Get-FileHash -LiteralPath $source).Hash
         $stream = $zip.GetEntry("assets/$asset").Open()
         try { $actualHash = (Get-FileHash -InputStream $stream).Hash } finally { $stream.Dispose() }
         if ($expectedHash -ne $actualHash) { throw "APK asset differs from source: $asset" }

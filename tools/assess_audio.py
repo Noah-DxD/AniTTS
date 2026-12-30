@@ -19,10 +19,53 @@ def read_audio(path, ffmpeg, seconds=None):
     return np.frombuffer(subprocess.check_output(args), dtype="<f4")
 
 
+_DIGITS = "〇一二三四五六七八九"
+
+
+def _counter(match):
+    # Only conventional integer readings, never a digit string or a route number.
+    n = int(match[1])
+    return "".join(("" if digit == 1 and suffix else _DIGITS[digit]) + suffix
+                   for unit, suffix in ((1000, "千"), (100, "百"), (10, "十"), (1, ""))
+                   if (digit := n // unit % 10))
+
+
+# What may follow a distance. Only there is a short unit read in full.
+_AFTER = "(?=先|進み|進んでね|行きましょう|だよ|くらいで|、?そのまま進もう)"
+# Spellings of the same words that a transcript may use instead of ours.
+_SPELLINGS = {"お疲れ様": "お疲れさま", "真っ直ぐ": "まっすぐ", "真っすぐ": "まっすぐ", "その後": "そのあと",
+              "いきましょう": "行きましょう", "ゆーターン": "ユーターン", "ゆうターン": "ユーターン"}
+
+
 def spoken_form(text):
-    # Keep order, decimals, units, timing and every direction. Homophones and other
-    # uncertain equivalences go to review. ASR alone is not proof of correct speech.
-    return re.sub(r"[\s、。！？!?]+", "", unicodedata.normalize("NFKC", text))
+    # ASR comparison only. Never change a lookup key, sentence or generation prompt.
+    value = re.sub(r"\s+", "", unicodedata.normalize("NFKC", text))
+    # Maps writes its own distances as 800 m 先, which is spoken in full.
+    value = re.sub("(?<=[0-9])m" + _AFTER, "メートル", value)
+    # Transcripts sometimes mix the two scripts inside one number, such as 八00メートル for 800.
+    value = re.sub(r"(?<![0-9〇一二三四五六七八九十百千点.,・、])([一二三四五六七八九])(0{1,3})(?=メートル|キロ)",
+                   lambda m: str(_DIGITS.index(m[1])) + m[2], value)
+    # A comma is only part of the number when a digit comes before it. そのまま、2キロ is a pause.
+    value = re.sub(r"(?<![0-9〇一二三四五六七八九十百千点.,・])(?<![0-9〇一二三四五六七八九十百千]、)([1-9][0-9]{0,3})(?=メートル|キロ|車線)",
+                   _counter, value)
+    # 1.5 キロ is written 一点五キロメートル in transcripts. Digits after the point are read one by one.
+    value = re.sub(r"(?<![0-9〇一二三四五六七八九十百千点.,・、])([0-9])\.([0-9]{1,2})(?=キロ)",
+                   lambda m: ("零" if m[1] == "0" else _DIGITS[int(m[1])]) + "点" + "".join(_DIGITS[int(d)] for d in m[2]), value)
+    # A transcript can also mix the scripts around 点, such as 一点5キロ or 1点、5キロ.
+    value = re.sub(r"(?<![0-9〇一二三四五六七八九十百千点.,・、])([0-9一二三四五六七八九])点、?([0-9一二三四五六七八九])(?=キロ)",
+                   lambda m: "点".join(_DIGITS[int(d)] if d.isdigit() and d.isascii() else d for d in m.groups()), value)
+    value = value.replace("Uターン", "ユーターン")
+    for heard, ours in _SPELLINGS.items():
+        value = value.replace(heard, ours)
+    # はいります is only the kana spelling of 入ります here, and はいるよ that of 入るよ. には入ります stays different.
+    value = re.sub(r"(道路|ランプ|ロータリー)にはいります", r"\1に入ります", value)
+    value = re.sub(r"(道|ランプ)にはいるよ", r"\1に入るよ", value)
+    # 2 つ目 and 二つ目 are both ふたつめ, 2 番目 and 二番目 are both にばんめ. 車線 and 斜線 are both しゃせん, and only a lane fits between a side and を.
+    value = re.sub(r"(?<![0-9〇一二三四五六七八九十百千点.,・])(?<![0-9〇一二三四五六七八九十百千]、)([1-9])(?=つ目|番目)", _counter, value)
+    value = re.sub(r"(?<=[左右央二三四])斜線(?=を)", "車線", value)
+    # Fish reads the Japanese distance abbreviation in full before 先 and 進みます.
+    value = re.sub("(?<=[一二三四五六七八九十百千])キロ" + _AFTER, "キロメートル", value)
+    return re.sub(r"[、。！？!?]+", "", value)
 
 
 def assess_bank(manifest, directory, recognize_pcm, output):

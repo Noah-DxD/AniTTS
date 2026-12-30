@@ -104,6 +104,27 @@ class Phase10LibraryTest {
         assertNull(banks.prefetch(raw, id, scope))
     }
 
+    // On a long leg Maps asks again before the end. An offer nobody asks for still ends after ten minutes.
+    @Test fun askingAgainExtendsTheOfferWithoutRotatingUnplayedAudio() {
+        val banks = NavigationBanks(folder.newFolder()) { clock }
+        fixture().inputStream().use { banks.install(it, id) }
+        val scope = banks.scope(id)!!
+        val first = banks.prefetch(raw, id, scope)!!
+        assertEquals(clock + 600_000L, first.expiresAtMs)
+        clock = first.expiresAtMs - 1
+        val copy = banks.prefetch(raw, id, scope)!!
+        assertEquals(first.token, copy.token)
+        assertArrayEquals(first.pcm, copy.pcm)
+        assertEquals(clock + 600_000L, copy.expiresAtMs)
+        clock = copy.expiresAtMs
+        assertNull(banks.prefetch(raw, id, scope, copy.token))
+        assertFalse(banks.played(raw, id, scope, copy.token))
+        val renewed = banks.prefetch(raw, id, scope)!!
+        assertNotEquals(first.token, renewed.token)
+        assertArrayEquals(first.pcm, renewed.pcm)
+        assertTrue(banks.played(raw, id, scope, renewed.token))
+    }
+
     @Test fun invalidOrUnfinishedReplacementPreservesOldBank() {
         val root = folder.newFolder()
         val banks = NavigationBanks(root)

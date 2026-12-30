@@ -37,7 +37,7 @@ class AnimeTtsService : TextToSpeechService() {
     override fun onIsLanguageAvailable(lang: String?, country: String?, variant: String?): Int {
         val locale = language(lang) ?: return TextToSpeech.LANG_NOT_SUPPORTED
         if (!rt.supports(locale)) return TextToSpeech.LANG_NOT_SUPPORTED
-        if (!rt.models.ready || rt.profiles.active() == null) return TextToSpeech.LANG_MISSING_DATA
+        if (rt.prefs.navigationOnly || !rt.models.ready || rt.profiles.active() == null) return TextToSpeech.LANG_MISSING_DATA
         return if (!country.isNullOrEmpty() && (locale.country.equals(country, true) || locale.isO3Country.equals(country, true)))
             TextToSpeech.LANG_COUNTRY_AVAILABLE else TextToSpeech.LANG_AVAILABLE
     }
@@ -49,7 +49,7 @@ class AnimeTtsService : TextToSpeechService() {
     override fun onGetDefaultVoiceNameFor(lang: String?, country: String?, variant: String?): String? =
         language(lang)?.takeIf { rt.supports(it) }?.let { voiceId(null, it) }
     override fun onGetVoices(): List<Voice> {
-        if (!rt.models.ready) return emptyList()
+        if (rt.prefs.navigationOnly || !rt.models.ready) return emptyList()
         val ids = rt.profiles.list().map { it.id }
         if (ids.isEmpty()) return emptyList()
         return (listOf("active") + ids).flatMap { id ->
@@ -71,6 +71,11 @@ class AnimeTtsService : TextToSpeechService() {
         else setOf(TextToSpeech.Engine.KEY_FEATURE_EMBEDDED_SYNTHESIS)
 
     override fun onSynthesizeText(request: SynthesisRequest, callback: SynthesisCallback) {
+        // Maps uses the dedicated prepared-audio provider, independent of system TTS.
+        if (rt.prefs.navigationOnly) {
+            callback.error(TextToSpeech.ERROR_SERVICE)
+            return
+        }
         val debug = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         val trace = if (debug && request.params.getBoolean("dev.animetts.trace") && rt.backend == BackendId.FISH) {
             LiveSynthesisTrace(rt.prefs.statefulFish)
@@ -105,7 +110,8 @@ class AnimeTtsService : TextToSpeechService() {
             bypassCache = (ownRequest && request.params.getBoolean("dev.animetts.fullSynthesis")) ||
                 (debug && request.params.getBoolean("dev.animetts.bypassCache")),
             skipWholeNavigation = navigationPreview || (debug && request.params.getBoolean("dev.animetts.modularOnly")),
-            navigationPreview = navigationPreview, playback = policy, report = report, epoch = epoch)
+            navigationPreview = navigationPreview, playback = policy, report = report, epoch = epoch,
+            playbackOnly = caller == PredictiveNavigationProvider.MAPS_PACKAGE)
         current.set(job)
         try {
             require(!request.params.getBoolean(OfflineFallback.MARKER, false))

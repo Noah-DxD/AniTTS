@@ -14,6 +14,9 @@ import dev.animetts.engine.createBackend
 import dev.animetts.storage.ModelManager
 import dev.animetts.storage.ProfileStore
 import dev.animetts.storage.VoiceProfile
+import dev.animetts.voices.NavigationVoices
+import dev.animetts.voices.Problem
+import dev.animetts.voices.problem
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -32,7 +35,7 @@ internal class Job(
     val trace: LiveSynthesisTrace? = null, val bypassCache: Boolean = false,
     val skipWholeNavigation: Boolean = false, val navigationPreview: Boolean = false,
     val playback: PlaybackPolicy = PlaybackPolicy.PROGRESSIVE, val report: RequestRecord? = null,
-    val epoch: Long = -1
+    val epoch: Long = -1, val playbackOnly: Boolean = false
 ) {
     var learning: NavigationLearning? = null
     var requirePrepared = false
@@ -55,7 +58,7 @@ internal class Runtime private constructor(val context: Context) {
     val prefs = Preferences(context)
     private val packs = BackendId.entries.associateWith { ModelManager(context, it) }
     val backend: BackendId
-        get() = runCatching { BackendId.valueOf(prefs.data.getString("backend", "FISH") ?: "FISH") }
+        get() = if (prefs.navigationOnly) BackendId.FISH else runCatching { BackendId.valueOf(prefs.data.getString("backend", "FISH") ?: "FISH") }
             .getOrDefault(BackendId.FISH)
     val models get() = model(backend)
     fun model(id: BackendId): ModelManager = packs.getValue(id)
@@ -65,7 +68,19 @@ internal class Runtime private constructor(val context: Context) {
     private val worker = Executors.newSingleThreadExecutor()
     private val requestSubmission = Any()
     private val cache = AudioCache(File(context.cacheDir, "speech"))
-    private val banks = NavigationBanks(File(context.noBackupFilesDir, "navigation-banks"), SystemClock::elapsedRealtime)
+    private val banks = NavigationBanks(File(context.noBackupFilesDir, "navigation-banks"), AndroidOpus,
+        SystemClock::elapsedRealtime)
+    val voices = NavigationVoices(context, prefs, profiles, banks, ::bankIdentity) { action ->
+        try { worker.submit(action).get() } catch (e: ExecutionException) { throw e.cause ?: e }
+    }
+    init {
+        banks.variety = prefs.variety
+        // All imports use this same queue. Readers can use the last published pack immediately.
+        worker.execute {
+            banks.discardInterruptedImports()
+            runCatching { voices.recover() }
+        }
+    }
     private val navigationCache = AudioCache(File(context.noBackupFilesDir, "navigation-phrases"))
     private val navigationClips = NavigationClipStore(File(context.noBackupFilesDir, "navigation-clips"))
     val history = RequestHistory(File(context.noBackupFilesDir, "navigation-requests"))
@@ -113,6 +128,7 @@ internal class Runtime private constructor(val context: Context) {
         id: BackendId, threads: Int = prefs.threads, mode: ComputeMode = modeFor(id),
         graphTiming: ((String, Boolean, Long) -> Unit)? = null
     ): InferenceBackend {
+        check(!prefs.navigationOnly) { "Switch to Studio to generate speech" }
         val pack = model(id)
         check(pack.ready) { "Install and verify ${id.label} first" }
         if (engine?.id != id || threads != threadCount || engineMode != mode) {
@@ -126,6 +142,7 @@ internal class Runtime private constructor(val context: Context) {
         return requireNotNull(engine)
     }
     fun selectBackend(id: BackendId) {
+        check(!prefs.navigationOnly) { "Switch to Studio to select a generation engine" }
         if (id == backend) return
         check(model(id).ready) { "Install ${id.label} from Models first" }
         check(id == BackendId.FISH || android.os.Build.SUPPORTED_ABIS.firstOrNull() == "arm64-v8a") {
@@ -170,6 +187,7 @@ internal class Runtime private constructor(val context: Context) {
         ComputeMode(prefs.statefulFish, prefs.sharedFish, prefs.causalQwen, prefs.arenaFish).forBackend(id)
 
     fun preload() {
+        if (prefs.navigationOnly) return
         val job = Job()
         val selected = backend
         val mode = modeFor(selected)
@@ -201,6 +219,25 @@ internal class Runtime private constructor(val context: Context) {
         if (id == backend) worker.submit { unload(); action() }.get() else action()
     }
     fun release() { warming.getAndSet(null)?.let(::cancel); worker.execute { unload() } }
+
+    /** Offer the choice of modes once. An installation with any existing setup keeps opening as before. */
+    val freshInstall: Boolean get() = !prefs.welcomed && !prefs.data.contains("navigationOnly") &&
+        profiles.list().isEmpty() && banks.bytes() == 0L && packs.values.all { it.installedBytes == 0L }
+
+    /** Run off the UI thread. Keep Studio's engine, voice settings and saved jobs intact. */
+    fun setNavigationOnly(enabled: Boolean) {
+        synchronized(requestSubmission) {
+            check(prefs.data.edit().putBoolean("navigationOnly", enabled).commit())
+            if (enabled) {
+                warming.getAndSet(null)?.let(::cancel)
+                preparing.get()?.let(::cancel)
+                cancelBenchmark()
+                synchronized(this) { owner?.let(::cancel) }
+            }
+        }
+        if (enabled) worker.submit { unload() }.get()
+        else if (prefs.preload && models.ready) preload()
+    }
     fun deleteModel(id: BackendId = backend) { worker.submit {
         if (engine?.id == id) unload()
         model(id).delete()
@@ -215,6 +252,7 @@ internal class Runtime private constructor(val context: Context) {
         warmRepetitions: Int = 1, sharedFish: Boolean = prefs.sharedFish, causalQwen: Boolean = prefs.causalQwen,
         arenaFish: Boolean = prefs.arenaFish
     ) {
+        check(!prefs.navigationOnly) { "Switch to Studio to benchmark speech" }
         val profile = requireNotNull(profiles.list().firstOrNull { it.id == profileId }) { "Choose a voice profile" }
         require(text.isNotBlank()) { "Choose a sentence" }
         require(warmRepetitions in 1..3)
@@ -285,14 +323,17 @@ internal class Runtime private constructor(val context: Context) {
         profiles.delete(id)
         cache.forget(id)
         navigationCache.forget(id)
-        banks.clear(id)
+        // An installed navigation voice does not depend on a Studio profile with the same ID.
+        if (!voices.managed(id)) banks.clear(id)
+        AndroidOpus.clear()
         navigationClips.clear(profileId = id)
     }.get() }
     fun trimCache() { worker.execute { cache.trim(prefs.cacheMb * 1048576L) } }
     fun clearCache() { worker.submit { cache.trim(0) }.get() }
     fun clearPreparedNavigation() { worker.submit {
         navigationCache.trim(0)
-        banks.clear()
+        banks.ids().filterNot(voices::managed).forEach(banks::clear)
+        AndroidOpus.clear()
         navigationClips.clear(kind = NavigationClipStore.Kind.PREPARED)
     }.get() }
 
@@ -330,25 +371,82 @@ internal class Runtime private constructor(val context: Context) {
     }
     fun bankBytes(profileId: String?) = banks.bytes(profileId)
 
+    fun importOptions(id: String, input: InputStream): List<NavigationLibrary.Option> {
+        val profile = requireNotNull(profiles.active()?.takeIf { it.id == id }) { "Voice changed" }
+        return NavigationLibrary.choices(bankIdentity(profile), input.buffered())
+    }
+
+    fun packAllowance(id: String): Long = minOf(
+        prefs.packLimitMiB * MIB - (banks.bytes() - banks.bytes(id)),
+        preparedSpace(context.noBackupFilesDir)
+    ).coerceAtLeast(0)
+
+    fun setPackLimit(mib: Int) = worker.submit {
+        require(mib in 1..32768)
+        if (banks.bytes() > mib * MIB) problem(Problem.IN_USE)
+        check(prefs.data.edit().putInt("packLimitMiB", mib).commit())
+    }.get()
+
+    /** Heard from the next instruction on. Installed voices stay as they are. */
+    internal fun setVariety(level: NavigationVariations.Variety) = worker.submit {
+        check(prefs.data.edit().putString("variety", level.name).commit())
+        banks.variety = level
+    }.get()
+
+    fun removeBank(id: String) = worker.submit {
+        banks.clear(id)
+        if (voices.managed(id)) voices.replacedByHand(id)
+        AndroidOpus.clear()
+    }.get()
+
+    fun bankDetails(id: String): NavigationBanks.Details {
+        val profile = requireNotNull(profiles.active()?.takeIf { it.id == id }) { "Voice changed" }
+        return requireNotNull(banks.details(bankIdentity(profile))) { "No matching voice pack" }
+    }
+
+    fun bankPreview(id: String, text: String): File {
+        val profile = requireNotNull(profiles.active()?.takeIf { it.id == id }) { "Voice changed" }
+        val pcm = requireNotNull(banks.preview(bankIdentity(profile), text)) { "No exact recording for this cue" }
+        return previewWave(pcm, 44100)
+    }
+
+    /** Text and WAV for the Navigation screens. Does not rotate the next take. */
+    fun voicePreview(id: String, turn: Int): Pair<String, File> =
+        voices.preview(id, turn).let { (text, pcm) -> text to previewWave(pcm, 44100) }
+
+    fun varietyExample(id: String, turn: Int): Pair<String, File> =
+        voices.example(id, turn).let { (text, pcm) -> text to previewWave(pcm, 44100) }
+
     private fun indexedVoice(speed: Int): NavigationPackArchive.Identity? {
-        if (speed != 100 || backend != BackendId.FISH || prefs.dialogueProfile != "kaoruko" ||
-            !model(BackendId.FISH).ready) return null
+        if (speed != 100 || backend != BackendId.FISH || prefs.dialogueProfile != "kaoruko") return null
+        if (prefs.navigationOnly) return voices.activeIdentity()
         val profile = profiles.active() ?: return null
-        return packIdentity(BackendId.FISH, profile, Locale.JAPAN, speed, settingsFor(profile), modeFor(BackendId.FISH))
+        return bankIdentity(profile)
+    }
+
+    // The desktop renderer uses standard Fish. Its revision comes from the bundled
+    // manifest. Phone-only acceleration settings do not describe the imported PCM.
+    private fun bankIdentity(profile: VoiceProfile) =
+        packIdentity(BackendId.FISH, profile, Locale.JAPAN, 100, settingsFor(profile), ComputeMode())
+
+    fun exportLibraryIdentity(output: OutputStream) {
+        require(prefs.dialogueProfile == "kaoruko" && backend == BackendId.FISH) { "Select Fish and Kaoruko dialogue" }
+        val identity = bankIdentity(requireNotNull(profiles.active()) { "Select an active voice" })
+        output.write(identity.json().toString().toByteArray(Charsets.UTF_8))
     }
 
     // Provider boundary. No dialogue rewrite, inference, queue submission or normalized-key fallback.
     fun libraryScope(speed: Int): String? = indexedVoice(speed)?.let(banks::scope)
 
-    fun preloadLibrary(text: String, speed: Int, scope: String): LibraryOffer? {
+    fun preloadLibrary(text: String, speed: Int, scope: String, requiredToken: String? = null): LibraryOffer? {
         val expected = indexedVoice(speed) ?: return null
-        val hit = banks.prefetch(text, expected, scope) ?: return null
+        val hit = banks.prefetch(text, expected, scope, requiredToken) ?: return null
         return hit.takeIf { indexedVoice(speed) == expected && banks.scope(expected) == scope }
     }
 
     fun confirmLibraryPlayback(text: String, speed: Int, scope: String, token: String): Boolean {
         val expected = indexedVoice(speed) ?: return false
-        return banks.played(text, expected, scope, token)
+        return banks.played(text, expected, scope, token).also { if (it) voices.lastPlayed = System.currentTimeMillis() }
     }
     fun navigationStorage(profileId: String?) = navigationCache.size(profileId) to navigationClips.stats(profileId)
     @Synchronized fun navigationHitCounts() = navigationHits.toMap()
@@ -388,6 +486,46 @@ internal class Runtime private constructor(val context: Context) {
         if (!model(selected).ready) return false
         return navigationCache.contains(preparedPhrase(selected, profile, text, Locale.JAPAN, speed,
             settingsFor(profile), modeFor(selected)))
+    }
+
+    /** Existing dialogue profile applied to a Maps sentence without extending its grammar. */
+    fun predictiveDialogue(text: String): NavigationDialogue.Result =
+        NavigationDialogue.transform(PredictiveSpeechText.normalize(text), prefs.dialogueProfile)
+
+    val dialogueProfileName: String get() = prefs.dialogueProfile
+
+    /** Active voice, synthesis settings and dialogue profile all invalidate a predictive plan. */
+    fun predictiveScope(speed: Int, locale: Locale = Locale.JAPAN): String {
+        val selected = backend
+        check(supports(locale, selected)) { "The selected engine does not support this language" }
+        // An installed navigation voice works without a reference profile.
+        val bank = indexedVoice(speed)?.let(banks::playbackScope)
+        if (bank != null) return "indexed:$bank"
+        val profile = requireNotNull(profiles.active()) { "Create and activate a voice profile first" }
+        // Legacy prepared clips remain available on a configured installation.
+        check(!prefs.navigationOnly && model(selected).ready) { "No matching voice library or installed model" }
+        return navigationPreparationScope(speed, locale) + ":" + profile.id + ":" + prefs.dialogueProfile + ":"
+    }
+
+    fun predictiveScopeId(speed: Int): String = PredictiveClipCodec.scopeId(predictiveScope(speed))
+
+    /**
+     * Read-only prepared lookup for the Maps boundary. It never opens the model or
+     * generates audio. The selected dialogue profile supplies a safe rewritten form
+     * when its existing rules accept the sentence; otherwise the original text is used.
+     */
+    fun predictivePrepared(rawText: String, speed: Int): PredictivePreparedAudio? {
+        if (prefs.navigationOnly) return null
+        if (rawText.isBlank() || speed !in 25..400) return null
+        val profile = profiles.active() ?: return null
+        val selected = backend
+        if (!model(selected).ready) return null
+        val dialogue = predictiveDialogue(rawText)
+        val file = preparedPhrase(selected, profile, dialogue.text, Locale.JAPAN, speed,
+            settingsFor(profile), modeFor(selected))
+        if (!navigationCache.contains(file)) return null
+        return PredictivePreparedAudio(file, selected.sampleRate, dialogue.text, prefs.dialogueProfile,
+            dialogue.changed)
     }
 
     fun matches(record: RequestRecord): Boolean = record.reusable && record.language == "ja-JP" &&
@@ -430,23 +568,30 @@ internal class Runtime private constructor(val context: Context) {
     }).get()
 
     /** Materialize only an archive whose complete identity and checksums match this device and selection. */
-    fun importPreparedNavigation(input: InputStream, speed: Int, locale: Locale = Locale.JAPAN): Int =
+    fun importPreparedNavigation(input: InputStream, speed: Int, locale: Locale = Locale.JAPAN,
+                                 libraryProfile: String? = null, choice: NavigationLibrary.Option? = null): Int =
         worker.submit(Callable {
             require(speed in 25..400) { "Unsupported speech speed" }
             val selected = backend
-            check(model(selected).ready) { "Install ${selected.label} first" }
             val profile = requireNotNull(profiles.active()) { "Create and activate a voice profile first" }
             require(supports(locale, selected)) { "The selected engine does not support this language" }
-            val settings = settingsFor(profile)
-            val mode = modeFor(selected)
-            val identity = packIdentity(selected, profile, locale, speed, settings, mode)
             val stream = input.buffered()
             stream.mark(4)
             val magic = java.io.DataInputStream(stream).readInt()
             stream.reset()
-            if (magic == NavigationLibrary.MAGIC) {
-                return@Callable banks.install(stream, identity)
+            require(libraryProfile == null || profile.id == libraryProfile) { "Voice changed. Choose the file again." }
+            if (magic == NavigationLibrary.MAGIC || magic == NavigationLibrary.OPUS_MAGIC) {
+                require((libraryProfile != null || selected == BackendId.FISH) && locale == Locale.JAPAN && speed == 100) {
+                    "Select Japanese Fish at 100% speed for indexed audio"
+                }
+                return@Callable banks.install(stream, bankIdentity(profile), prefs.packLimitMiB * MIB, choice)
+                    .also { if (voices.managed(profile.id)) voices.replacedByHand(profile.id) }
             }
+            require(choice == null && libraryProfile == null && !prefs.navigationOnly) { "Choose an indexed .anv voice pack" }
+            check(model(selected).ready) { "Install ${selected.label} first" }
+            val settings = settingsFor(profile)
+            val mode = modeFor(selected)
+            val identity = packIdentity(selected, profile, locale, speed, settings, mode)
             NavigationPackArchive.materialize(
                 stream, identity, preparedSpace(context.noBackupFilesDir),
                 destinationFor = { text -> preparedPhrase(selected, profile, text, locale, speed, settings, mode) },
@@ -482,6 +627,72 @@ internal class Runtime private constructor(val context: Context) {
             }
         }
     }
+
+    // A navigation voice made on this phone
+
+    private val makerReview = NavigationReview(File(context.noBackupFilesDir, "navigation-review.json"))
+    val makerInstructions by lazy {
+        NavigationInstructions.parse(context.assets.open(NavigationInstructions.ASSET).bufferedReader().use { it.readText() })
+    }
+    fun navigationSpace(): Long = preparedSpace(context.noBackupFilesDir)
+    val makerRate: Float? get() = prefs.data.getFloat("makerMsPerByte", 0f).takeIf { it > 0 }
+
+    enum class MakerNeeds(val text: String) {
+        STUDIO("Switch to Studio to make recordings."),
+        ENGINE("Select Fish Audio in Settings. Navigation libraries use this engine."),
+        MODEL("Install the Fish Audio model first."),
+        VOICE("Create or import a voice first."),
+    }
+
+    fun makerNeeds(): MakerNeeds? = when {
+        prefs.navigationOnly -> MakerNeeds.STUDIO
+        backend != BackendId.FISH -> MakerNeeds.ENGINE
+        !models.ready -> MakerNeeds.MODEL
+        profiles.active() == null -> MakerNeeds.VOICE
+        else -> null
+    }
+
+    /** Reads every saved take once. Call it off the main thread. */
+    fun makerCues(texts: List<String>): List<MakerCue> {
+        val profile = requireNotNull(profiles.active()) { MakerNeeds.VOICE.text }
+        val installed = banks.sources(bankIdentity(profile)).orEmpty().toSet()
+        val settings = settingsFor(profile)
+        return texts.map { text ->
+            val file = preparedPhrase(BackendId.FISH, profile, text, Locale.JAPAN, 100, settings, ComputeMode())
+            if (text in installed || !navigationCache.contains(file) || file.length() > NavigationMaker.MAX_BYTES) {
+                return@map MakerCue(text, file, text in installed)
+            }
+            val digest = file.readBytes().voiceDigest().lowercaseHex()
+            MakerCue(text, file, false, file.length(), digest, digest in makerReview)
+        }
+    }
+
+    fun makerListen(cue: MakerCue): File {
+        val pcm = cue.file.readBytes()
+        check(pcm.voiceDigest().lowercaseHex() == cue.digest) { "This recording changed. Listen to it again." }
+        return previewWave(pcm, 44100)
+    }
+
+    fun makerApprove(cue: MakerCue) = makerReview.set(requireNotNull(cue.digest), true)
+
+    /** Drop one take. The next batch makes a different one. */
+    fun makerReject(cue: MakerCue) {
+        makerReview.set(requireNotNull(cue.digest), false)
+        check(!cue.file.exists() || cue.file.delete()) { "Could not remove this recording" }
+    }
+
+    /** Only approved audio enters the library. Installed takes stay and nothing is generated here. */
+    fun makerInstall(texts: List<String>): NavigationBanks.Details = worker.submit(Callable {
+        val profile = requireNotNull(profiles.active()) { MakerNeeds.VOICE.text }
+        val approved = makerCues(texts).filter { it.ready }
+        require(approved.isNotEmpty()) { "Approve at least one recording first" }
+        val rows = approved.map {
+            NavigationLibrary.Recording(it.text, NavigationVariations.forText(it.text).first(), 1, it.file)
+        }
+        banks.extend(bankIdentity(profile), rows, prefs.packLimitMiB * MIB) {
+            if (voices.managed(profile.id)) voices.replacedByHand(profile.id)
+        }
+    }).get()
 
     fun reviewInstruction(record: RequestRecord): File {
         check(matches(record)) { "Restore the recorded voice and inference settings first" }
@@ -560,18 +771,22 @@ internal class Runtime private constructor(val context: Context) {
         prepareNavigationPack(job, text.lineSequence().filter(String::isNotBlank)
             .map { NavigationPreparationItem(it) }.toList(), speed) { progress(it.checked, it.total) }
 
-    fun navigationPreparationScope(speed: Int, locale: Locale = Locale.JAPAN): String {
+    fun navigationPreparationScope(speed: Int, locale: Locale = Locale.JAPAN, standard: Boolean = false): String {
         val selected = backend
         val profile = requireNotNull(profiles.active()) { "Create and activate a voice profile first" }
-        val identity = navigationIdentity(selected, profile, locale, speed, settingsFor(profile), modeFor(selected))
+        val identity = navigationIdentity(selected, profile, locale, speed, settingsFor(profile),
+            if (standard) ComputeMode() else modeFor(selected))
         return NavigationClipStore.referenceIdentity(identity.referenceId, identity.toString())
     }
 
     fun prepareNavigationPack(
         job: Job, requested: List<NavigationPreparationItem>, speed: Int, expectedScope: String? = null,
         locale: Locale = Locale.JAPAN,
+        exactOnly: Boolean = false,
+        fresh: Boolean = false,
         progress: (NavigationPreparationProgress) -> Unit
     ): Int {
+        check(!prefs.navigationOnly) { "Switch to Studio to prepare speech" }
         val phrases = requested.distinctBy { Triple(it.text, it.context, it.rate ?: speed) }
         require(phrases.size in 1..600) { "Choose between 1 and 600 phrases" }
         require(phrases.all { it.text.isNotBlank() && it.text.length <= TextToSpeech.getMaxSpeechInputLength() }) {
@@ -582,19 +797,23 @@ internal class Runtime private constructor(val context: Context) {
         require(supports(locale, selected) && (locale == Locale.JAPAN || phrases.all { it.context == null })) {
             "The selected language does not support these navigation clips"
         }
-        val mode = modeFor(selected)
+        // An indexed library only holds standard output, whatever acceleration the user picked for live speech.
+        val mode = if (fresh) ComputeMode() else modeFor(selected)
         val pack = model(selected)
         check(pack.ready) { "Install ${selected.label} first" }
         val profile = requireNotNull(profiles.active()) { "Create and activate a voice profile first" }
         val settings = settingsFor(profile)
         val identity = navigationIdentity(selected, profile, locale, speed, settings, mode)
-        val scope = NavigationClipStore.referenceIdentity(identity.referenceId, identity.toString())
+        val scope = if (exactOnly) predictiveScope(speed, locale)
+            else NavigationClipStore.referenceIdentity(identity.referenceId, identity.toString())
         check(expectedScope == null || scope == expectedScope) { "Select the original voice, engine and settings to resume" }
         val work = Callable {
             synchronized(this) { owner = job }
             val cancelled = job.inferenceStopped::get
             fun checkActive() {
-                if (cancelled() || navigationPreparationScope(speed, locale) != scope) {
+                val current = if (exactOnly) predictiveScope(speed, locale)
+                    else navigationPreparationScope(speed, locale, fresh)
+                if (cancelled() || current != scope) {
                     throw CancellationException("Navigation preparation stopped")
                 }
             }
@@ -624,23 +843,27 @@ internal class Runtime private constructor(val context: Context) {
                             // Imported, verified PC audio wins. Checking it must not consume a take.
                             if (locale == Locale.JAPAN && rate == 100 && selected == BackendId.FISH &&
                                 prefs.dialogueProfile == "kaoruko") {
-                                val expected = packIdentity(selected, profile, locale, rate, settings, mode)
+                                val expected = bankIdentity(profile)
                                 if (banks.hasVerified(phrase.text, expected)) {
                                     preparation = preparation.checked()
                                     progress(preparation)
                                     continue
                                 }
                             }
-                            val path = existingOrExact(selected, profile, phrase.text, locale, rate, settings, mode)
+                            val path = if (exactOnly || fresh) {
+                                preparedPhrase(selected, profile, phrase.text, locale, rate, settings, mode)
+                            } else {
+                                existingOrExact(selected, profile, phrase.text, locale, rate, settings, mode)
+                            }
                             if (!navigationCache.contains(path)) {
                                 check(remaining > 0) { "Prepared navigation storage is full" }
                                 navigationCache.generate(path, remaining, {}, evict = false) { output ->
                                     var bytes = 0L
-                                    val learned = if (reading != phrase.text) null else navigationClips.read(NavigationLearning.key(identity.copy(speed = rate), phrase.text, profile.settings.toString()))
+                                    val learned = if (fresh || reading != phrase.text) null else navigationClips.read(NavigationLearning.key(identity.copy(speed = rate), phrase.text, profile.settings.toString()))
                                     val ordinary = cache.path(profile.id, *cacheFields(selected, profile, phrase.text, locale, rate, settings, mode))
                                     val max = selected.sampleRate * 2L * 30
                                     if (learned != null) output(learned)
-                                    else if (reading == phrase.text && ordinary.length() in 1..max && cache.contains(ordinary)) {
+                                    else if (!fresh && reading == phrase.text && ordinary.length() in 1..max && cache.contains(ordinary)) {
                                         check(cache.replay(ordinary) { checkActive(); output(it) })
                                     } else synthesizePcm(model, reading, voice, settings, rate, stopClip) { pcm ->
                                         bytes += pcm.size
@@ -753,7 +976,7 @@ internal class Runtime private constructor(val context: Context) {
                 check(mode == modeFor(selected)) {
                     "The inference configuration changed before this request started"
                 }
-                check(model(selected).ready) { "The voice model is missing or incomplete" }
+                check(job.playbackOnly || model(selected).ready) { "The voice model is missing or incomplete" }
                 val settings = overrideSettings ?: settingsFor(profile)
                 val fields = cacheFields(selected, profile, text, locale, speed, settings, mode)
                 val path = if (pitch == 100) cache.path(profile.id, *fields)
@@ -802,7 +1025,7 @@ internal class Runtime private constructor(val context: Context) {
                     pitch == 100 && speed == 100 && locale == Locale.JAPAN && selected == BackendId.FISH &&
                     overrideSettings == null && prefs.dialogueProfile == "kaoruko") {
                     val hit = try {
-                        banks.lookup(sourceText, packIdentity(selected, profile, locale, speed, settings, mode)) {
+                        banks.lookup(sourceText, bankIdentity(profile)) {
                             cancelled() || job.stopped.get()
                         }
                     } catch (_: Exception) {
@@ -876,7 +1099,7 @@ internal class Runtime private constructor(val context: Context) {
                     if (grouped.segments.size > 1) report?.reason = "incompatible audio boundary"
                     val learnedLimit = prefs.learnedNavigationMb * MIB
                     val assembled = NavigationSynthesis.assemble(grouped, selected.sampleRate,
-                        job.navigationPreview && prefs.generateNavigationClips,
+                        !job.playbackOnly && job.navigationPreview && prefs.generateNavigationClips,
                         cancelled, lookup = { segment ->
                             val key = navigationKey(identity, segment)
                             val clip = navigationClips.read(key, requireReviewed = segment is NavigationSegment.Dynamic && !job.navigationPreview)
@@ -924,6 +1147,7 @@ internal class Runtime private constructor(val context: Context) {
                         return@Runnable
                     }
                 }
+                check(!job.playbackOnly && !prefs.navigationOnly) { "Prepared navigation audio unavailable" }
                 report?.apply {
                     source = "Full inference"
                     if (scope.isNotEmpty()) {
@@ -954,7 +1178,7 @@ internal class Runtime private constructor(val context: Context) {
         val task = synchronized(requestSubmission) {
             preparing.get()?.let(::cancel)
             // An uninstalled pack must fail immediately, even when the worker is downloading it.
-            if (!model(selected).ready) {
+            if (!job.playbackOnly && !model(selected).ready) {
                 events.add(Event.Failed(IllegalStateException("Install the voice model first")))
                 null
             } else worker.submit(synthesize)

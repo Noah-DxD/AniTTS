@@ -7,12 +7,14 @@ sourceSets.main.kotlin.srcDir '../app/src/main/java/dev/animetts/engine'
 sourceSets.main.kotlin.srcDir '../tools/benchmark-common'
 sourceSets.main.kotlin.srcDir '../app/src/main/java/dev/animetts/storage'
 sourceSets.main.kotlin.srcDir '../app/src/main/java/dev/animetts/tts'
+sourceSets.main.kotlin.srcDir '../app/src/main/java/dev/animetts/voices'
 sourceSets.main.kotlin.exclude { element ->
     (element.file.parentFile.name == 'tts' && element.file.name.endsWith('.kt') &&
         !(element.file.name in ['NavigationDialogue.kt', 'NavigationPackArchive.kt', 'NavigationText.kt',
             'NavigationCatalog.kt', 'NavigationPreparation.kt', 'NavigationSynthesis.kt', 'NavigationPcm.kt',
-            'NavigationVariations.kt', 'NavigationReading.kt', 'NavigationLibrary.kt', 'AudioCache.kt'])) ||
+            'NavigationVariations.kt', 'NavigationPhrases.kt', 'NavigationReading.kt', 'NavigationLibrary.kt', 'AudioCache.kt'])) ||
     element.file.parentFile.name == 'pocket' ||
+    (element.file.parentFile.name == 'voices' && !(element.file.name in ['VoiceCatalog.kt', 'VoiceProblem.kt'])) ||
     element.file.name in ['BackendAdapters.kt', 'InferenceBackend.kt'] ||
     (element.file.parentFile.name == 'storage' && element.file.name.endsWith('.kt') &&
         !(element.file.name in ['ReferenceSignal.kt', 'ReferenceTokens.kt', 'ProfileBundle.kt', 'ModelPack.kt', 'StorageIO.kt']))

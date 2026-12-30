@@ -45,14 +45,15 @@ class NavigationPreparationService : Service() {
         internal fun hasPlan(context: Context) = plan(context).baseFile.isFile
 
         internal fun start(
-            context: Context, items: List<NavigationPreparationItem>, speed: Int, locale: Locale
+            context: Context, items: List<NavigationPreparationItem>, speed: Int, locale: Locale,
+            fresh: Boolean = false
         ) = synchronized(lock) {
             check(!state.running) { "A navigation pack is already being prepared" }
             check(!hasPlan(context)) { "Resume or cancel the previous plan before preparing new instructions" }
             val unique = items.distinctBy { Triple(it.text, it.context, it.rate ?: speed) }
             require(unique.size in 1..600) { "Choose between 1 and 600 phrases" }
-            val document = JSONObject().put("scope", Runtime.get(context).navigationPreparationScope(speed, locale))
-                .put("speed", speed).put("language", locale.toLanguageTag()).put("items", JSONArray().apply {
+            val document = JSONObject().put("scope", Runtime.get(context).navigationPreparationScope(speed, locale, fresh))
+                .put("fresh", fresh).put("speed", speed).put("language", locale.toLanguageTag()).put("items", JSONArray().apply {
                     for (item in unique) put(JSONObject().put("text", item.text).put("context", item.context)
                         .put("category", item.category).put("label", item.label).put("rate", item.rate))
                 })
@@ -132,7 +133,8 @@ class NavigationPreparationService : Service() {
                 }
                 var previous = 0L
                 val locale = Locale.forLanguageTag(json.optString("language", "ja-JP"))
-                Runtime.get(this).prepareNavigationPack(activeJob, requested, json.getInt("speed"), json.getString("scope"), locale) { progress ->
+                Runtime.get(this).prepareNavigationPack(activeJob, requested, json.getInt("speed"), json.getString("scope"), locale,
+                    fresh = json.optBoolean("fresh")) { progress ->
                     val next = State(true, "Preparing navigation audio…", progress)
                     state = next
                     val now = SystemClock.elapsedRealtime()
@@ -150,6 +152,10 @@ class NavigationPreparationService : Service() {
             } catch (_: Exception) {
                 if (activeJob.stopped.get()) "Preparation paused · completed audio is saved"
                 else "Preparation could not finish. Check the voice, model and available storage."
+            }
+            state.progress.takeIf { it.generatedBytes > 0 && Runtime.get(this).makerNeeds() == null }?.let {
+                Runtime.get(this).prefs.data.edit()
+                    .putFloat("makerMsPerByte", it.generationMs.toFloat() / it.generatedBytes).apply()
             }
             synchronized(lock) {
                 val message = if (discarded) "Preparation cancelled · completed audio is saved" else result

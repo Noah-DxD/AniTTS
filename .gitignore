@@ -43,6 +43,10 @@ reference_*.txt
 recordings/
 samples/
 voices/
+# Keep voice material private while tracking the Android Kotlin package.
+!app/src/*/java/dev/animetts/voices/
+app/src/*/java/dev/animetts/voices/*
+!app/src/*/java/dev/animetts/voices/*.kt
 voice-profiles/
 profiles/
 bench-results/
@@ -100,6 +104,7 @@ id_ed25519*
 *.pem
 *.pfx
 *.p12
+*.dpapi
 *.jks
 *.keystore
 *credentials*.json

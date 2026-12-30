@@ -1,5 +1,6 @@
 package dev.animetts.benchmark
 
+import dev.animetts.storage.digestFile
 import dev.animetts.storage.publish
 import dev.animetts.tts.NavigationLibrary
 import dev.animetts.tts.NavigationReading
@@ -74,49 +75,94 @@ internal interface VoiceWorker : Closeable {
     fun render(text: String, seed: Long): ShortArray
 }
 
-internal class VoiceBatch(
-    private val directory: File,
+/** One finished recording from another engine's own program: the exact text, take, spoken form and 44.1 kHz WAV. */
+internal data class RenderedVoice(val text: String, val take: Int, val reading: String, val wave: File)
+
+internal class VoiceBatch private constructor(
     private val identity: NavigationPackArchive.Identity,
-    sources: List<String>,
-    takes: Int,
-    variants: Int,
-    engineKey: String,
+    val rows: List<NavigationLibrary.Recording>,
+    val tasks: List<Task>,
 ) {
-    data class Task(val text: String, val reading: String, val take: Int, val seed: Long, val pcm: File) {
+    private constructor(identity: NavigationPackArchive.Identity, plan: Pair<List<NavigationLibrary.Recording>, List<Task>>) :
+        this(identity, plan.first, plan.second)
+
+    constructor(directory: File, identity: NavigationPackArchive.Identity, sources: List<String>, takes: Int,
+                variants: Int, engineKey: String, firstTake: Int = 1) :
+        this(identity, plan(directory, identity, sources, takes, variants, engineKey, firstTake))
+
+    data class Task(val text: String, val reading: String, val take: Int, val seed: Long, val pcm: File, val wave: File? = null) {
         val key get() = pcm.nameWithoutExtension
         val receipt get() = File(pcm.parentFile, "$key.sha256")
     }
 
     data class Stats(val generated: Int, val reused: Int, val seconds: Double, val audioSeconds: Double,
         val renderSeconds: Double, val retries: Int)
-    val rows: List<NavigationLibrary.Recording>
-    val tasks: List<Task>
 
-    init {
-        require(takes in 1..NavigationLibrary.MAX_TAKES && variants in 1..4)
-        val scope = identity.json().toString().toByteArray().voiceDigest().lowercaseHex()
-        val jobs = linkedMapOf<Pair<String, Int>, Task>()
-        rows = buildList {
-            for (source in sources.distinct().sorted()) {
-                for (wording in NavigationVariations.forText(source).take(variants)) {
-                    for (n in 1..takes) {
-                        val task = jobs.getOrPut(wording.text to n) {
-                            val seedKey = "fish-v1/$scope/$n/${wording.text}".toByteArray().voiceDigest()
-                            val seed = ByteBuffer.wrap(seedKey).long
-                            val reading = NavigationReading.forFish(wording.text)
-                            // Invalidate stale speech, while keeping unchanged sentences resumable.
-                            val prompt = if (reading == wording.text) "" else "kana-v1/$reading/"
-                            val key = ("bank-v2/$engineKey/$prompt".toByteArray() + seedKey).voiceDigest().lowercaseHex()
-                            Task(wording.text, reading, n, seed, File(directory, "${key.take(2)}/$key.pcm"))
+    companion object {
+        private fun plan(directory: File, identity: NavigationPackArchive.Identity, sources: List<String>, takes: Int,
+                         variants: Int, engineKey: String, firstTake: Int): Pair<List<NavigationLibrary.Recording>, List<Task>> {
+            require(takes in 1..NavigationLibrary.MAX_TAKES && variants in 1..NavigationVariations.Style.entries.size)
+            require(firstTake in 1..(NavigationLibrary.MAX_TAKES - takes + 1)) { "Take range outside library limits" }
+            val scope = identity.json().toString().toByteArray().voiceDigest().lowercaseHex()
+            val jobs = linkedMapOf<Pair<String, Int>, Task>()
+            val rows = buildList {
+                for (source in sources.distinct().sorted()) {
+                    for (wording in NavigationVariations.forText(source).take(variants)) {
+                        for (n in firstTake until firstTake + takes) {
+                            val task = jobs.getOrPut(wording.text to n) {
+                                val seedKey = "fish-v1/$scope/$n/${wording.text}".toByteArray().voiceDigest()
+                                val seed = ByteBuffer.wrap(seedKey).long
+                                val reading = NavigationReading.forFish(wording.text)
+                                // Invalidate stale speech, while keeping unchanged sentences resumable.
+                                val prompt = if (reading == wording.text) "" else "kana-v1/$reading/"
+                                val key = ("bank-v2/$engineKey/$prompt".toByteArray() + seedKey).voiceDigest().lowercaseHex()
+                                Task(wording.text, reading, n, seed, File(directory, "${key.take(2)}/$key.pcm"))
+                            }
+                            add(NavigationLibrary.Recording(source, wording, n, task.pcm))
+                            require(size <= NavigationLibrary.MAX_RECORDINGS) { "Split the input into route packs" }
                         }
-                        add(NavigationLibrary.Recording(source, wording, n, task.pcm))
-                        require(size <= NavigationLibrary.MAX_RECORDINGS) { "Split the input into route packs" }
                     }
                 }
             }
+            require(rows.isNotEmpty()) { "Empty input" }
+            return rows to jobs.values.toList()
         }
-        require(rows.isNotEmpty()) { "Empty input" }
-        tasks = jobs.values.toList()
+
+        /** Recordings that another engine already made. Each key covers the exact WAV, so a new render is a new recording. */
+        fun rendered(directory: File, identity: NavigationPackArchive.Identity, recordings: List<RenderedVoice>): VoiceBatch {
+            require(recordings.isNotEmpty() && recordings.size <= NavigationLibrary.MAX_RECORDINGS)
+            require(recordings.distinctBy { it.text to it.take }.size == recordings.size) { "Repeated take" }
+            val scope = identity.json().toString().toByteArray().voiceDigest().lowercaseHex()
+            val tasks = recordings.sortedWith(compareBy({ it.text }, { it.take })).map { r ->
+                require(r.take in 1..NavigationLibrary.MAX_TAKES && r.text.isNotBlank() && r.reading.isNotBlank())
+                val name = "rendered-v1/$scope/${r.take}/${digestFile(r.wave)}/${r.reading}/${r.text}"
+                val key = name.toByteArray().voiceDigest().lowercaseHex()
+                Task(r.text, r.reading, r.take, 0, File(directory, "${key.take(2)}/$key.pcm"), r.wave)
+            }
+            return VoiceBatch(identity, tasks.map {
+                NavigationLibrary.Recording(it.text, NavigationVariations.forText(it.text).first(), it.take, it.pcm)
+            }, tasks)
+        }
+    }
+
+    /** Bring rendered WAVs to the library's level and format, with the same quality limits as every other recording. */
+    fun load() {
+        val used = hashSetOf<String>()
+        for (task in tasks) {
+            if (!valid(task)) {
+                val pcm = NavigationPackArchive.parseWave(requireNotNull(task.wave).readBytes(), VoiceQuality.RATE)
+                val samples = ShortArray(pcm.size / 2)
+                ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples)
+                val audio = try {
+                    VoiceQuality.normalize(samples).also(VoiceQuality::validate)
+                } catch (bad: IllegalArgumentException) {
+                    throw IllegalArgumentException("${task.wave.name}: ${bad.message}", bad)
+                }
+                atomic(task.pcm, audio)
+                atomic(task.receipt, "${task.key} ${audio.voiceDigest().lowercaseHex()}".toByteArray())
+            }
+            require(used.add(task.receipt.readText().substringAfter(' '))) { "Repeated PCM" }
+        }
     }
 
     private fun valid(task: Task): Boolean {
@@ -220,9 +266,31 @@ internal class VoiceBatch(
         require(remaining.isEmpty()) { "Missing audio checks" }
     }
 
-    fun pack(output: File) {
+    fun pack(output: File, opus: Boolean = false) {
         require(tasks.all(::valid)) { "Incomplete or damaged generation cache" }
-        NavigationLibrary.write(output, identity, rows)
+        if (!opus) return NavigationLibrary.write(output, identity, rows)
+        val directory = java.nio.file.Files.createTempDirectory(output.absoluteFile.parentFile.toPath(), ".opus-").toFile()
+        val files = mutableMapOf<File, File>()
+        try {
+            for (task in tasks) files[task.pcm] = File(directory, "${task.key}.opus")
+            tasks.parallelStream().forEach { task ->
+                val encoded = files.getValue(task.pcm)
+                val process = ProcessBuilder("ffmpeg", "-nostdin", "-v", "error", "-f", "s16le",
+                    "-ar", "44100", "-ac", "1", "-i", task.pcm.absolutePath, "-map_metadata", "-1",
+                    "-fflags", "+bitexact", "-c:a", "libopus", "-b:a", "96k", "-vbr", "off",
+                    "-frame_duration", "20", encoded.absolutePath)
+                    .redirectError(ProcessBuilder.Redirect.INHERIT).start()
+                try {
+                    check(process.waitFor(60, java.util.concurrent.TimeUnit.SECONDS) && process.exitValue() == 0) {
+                        "Opus encoding failed. Verify FFmpeg with libopus is available."
+                    }
+                } finally { if (process.isAlive) process.destroyForcibly() }
+            }
+            NavigationLibrary.write(output, identity, rows.map { it.copy(opus = files.getValue(it.pcm)) })
+        } finally {
+            files.values.forEach { it.delete() }
+            directory.delete()
+        }
     }
 
     /** Strict v1 projection for builds that only understand one take per exact sentence. */

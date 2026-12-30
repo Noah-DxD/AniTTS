@@ -2,6 +2,17 @@
 
 This history records public releases and earlier development milestones.
 
+## [0.10.0] Public beta
+
+- Added a first-launch choice between Navigation and AI Studio. Navigation never downloads a model.
+- Added a Navigation dashboard and voice library to browse, preview, install, resize, update and remove voices in up to four measured sizes. [Voice downloads](docs/voice-library.md#voice-downloads)
+- Added resumable, checksummed voice downloads with atomic replacement, and a local publishing tool. No download source is built in yet.
+- Added up to four other wordings for common Google Maps instructions, and a Variety setting that decides how many of them take turns. Check distances, lanes and turn order by ear. [Wording and lookup](docs/voice-library.md#wording-and-lookup)
+- Added a PC command that records these wordings and adds them to a copy of an existing library.
+- Added a separate beta app ID and signing identity. Transfer voices explicitly from stable. [Install and migrate](docs/PUBLIC-BETA.md)
+- Added consent prompts for imported voices and samples, a safety guide and an explicit, revocable client grant tied to the installed signer. Maps access is off by default.
+- Added guided on-device generation, verified imports of AniTTS Studio libraries, and an ARM64 libopus decoder. Stock Maps is unsupported. Real vehicles remain unverified.
+
 ## [0.9.1] - 2026-12-12
 
 - Added HERE WeGo Japanese, OsmAnd Japanese and custom preparation profiles. Preserved Generic Japanese and v0.9 cache keys. Recognize metric kanji, decimal and full-width variants, immediate turns, chained maneuvers and lane wording.

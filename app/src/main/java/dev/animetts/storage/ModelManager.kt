@@ -95,9 +95,11 @@ class ModelManager(context: Context, private val backend: BackendId = BackendId.
                 checkSpace(item.bytes - partial.length())
                 if (partial.length() < item.bytes) {
                     val offset = partial.length()
-                    val connection = openDownload(URL(pack.baseUrl + item.name), offset)
+                    val connection = openDownload(URL(pack.baseUrl + item.name), offset) { it.protocol == "https" }
                     try {
-                        val partialResponse = connection.responseCode == HttpURLConnection.HTTP_PARTIAL
+                        val status = connection.responseCode
+                        if (status != 200 && status != 206) throw IOException("Model server returned HTTP $status")
+                        val partialResponse = status == HttpURLConnection.HTTP_PARTIAL
                         val start = if (partialResponse) offset else 0
                         if (partialResponse) {
                             val range = connection.getHeaderField("Content-Range")
@@ -251,31 +253,6 @@ class ModelManager(context: Context, private val backend: BackendId = BackendId.
         // The live pack is immutable. Only an already-invalid installation can reach this point.
         if (modelDir.exists()) check(modelDir.deleteRecursively()) { "Cannot replace damaged model" }
         publish(stage, modelDir)
-    }
-
-    private fun openDownload(source: URL, offset: Long): HttpURLConnection {
-        var url = source
-        repeat(8) {
-            require(url.protocol == "https") { "Model server redirected to an insecure URL" }
-            val conn = url.openConnection() as HttpURLConnection
-            conn.instanceFollowRedirects = false
-            conn.connectTimeout = 15000
-            conn.readTimeout = 15000
-            conn.setRequestProperty("Accept-Encoding", "identity")
-            if (offset != 0L) conn.setRequestProperty("Range", "bytes=$offset-")
-            try {
-                when (val status = conn.responseCode) {
-                    200, 206 -> return conn
-                    301, 302, 303, 307, 308 -> url = URL(url, requireNotNull(conn.getHeaderField("Location")))
-                    else -> throw IOException("Model server returned HTTP $status")
-                }
-            } catch (e: Exception) {
-                conn.disconnect()
-                throw e
-            }
-            conn.disconnect()
-        }
-        throw IOException("Too many model download redirects")
     }
 
     companion object {

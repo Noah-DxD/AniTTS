@@ -1,14 +1,17 @@
-# AniTTS · Anime Voice for Android
+# AniTTS 0.10.0 · Android public beta
 
-Anime Voice is an Android text-to-speech engine that generates speech on the device from text and a reference recording. It runs offline after you install a model and create a voice. This repository contains the application, build tools, and benchmark harnesses. Model downloads are separate.
+Play Japanese navigation libraries offline or create speech locally with your own voice. Choose **Navigation** for playback without model weights, or **Studio** for on-device generation and Android system TTS.
 
-## Privacy handoff for contributors
+**[Installation and setup guide](docs/PUBLIC-BETA.md)** · [Android releases](https://github.com/Noah-DxD/AniTTS/releases) · [AniTTS Studio for Windows](https://github.com/Noah-DxD/AniTTS-Studio/releases/tag/v0.3.0) · [Roadmap](ROADMAP.md)
 
-This branch removes identifying details from examples, test fixtures, documentation and decoder export traces. The [Phase 12 and 13 voice library](docs/voice-library.md) is in a separate commit. The cleanup preserves the navigation rules and the prepared audio formats.
+> **Experimental navigation.** Physical cars and real-world driving have not been verified. Speech can be late, incorrect or absent. Follow signs, traffic laws and actual conditions. Configure and review the voice while parked. Stock Google Maps cannot use these libraries. The separate compatible client is not included.
 
-Use only fictional places and synthetic prompts in tests, examples and benchmarks. Never restore old identifiers, even in regression tests, deny lists or commit messages. Use environment variables for local paths. Keep personal recordings, real routes, coordinates, account names, device identifiers, logs and screenshots out of Git and shared archives.
+### Get started
 
-For Phase 10, review the privacy commit when integrating in your own checkout. Preserve these substitutions during conflict resolution. Older branches and commit history still contain earlier material. Do not copy fixtures from them.
+1. Install **AniTTS Beta** on an ARM64 phone with Android 10 or later. This separate package can coexist with public v0.9.1. It starts with its own data. [Moving an existing profile](docs/PUBLIC-BETA.md#moving-from-an-earlier-version)
+2. To use a Windows export, choose **Set up Navigation → Voices → Add from a file**. Install your trusted .anv and play a sample on Home. No voice library or AI weights are bundled.
+3. To make a voice on the phone, choose **Open Studio**. Install Fish, create a voice with permission, then choose **Studio → Make a navigation voice**. Review the recordings before installation.
+4. Read [Maps and Android Auto](docs/PUBLIC-BETA.md#maps-and-android-auto) before enabling client access. Keep the client's own fallback voice available.
 
 ## Application overview
 
@@ -16,7 +19,7 @@ For Phase 10, review the privacy commit when integrating in your own checkout. P
 | --- | --- | --- |
 | ![Anime Voice home on a fresh demo installation](docs/screenshots/home.png) | ![Anime Voice model manager before download](docs/screenshots/models.png) | ![Anime Voice Japanese text preview controls](docs/screenshots/test.png) |
 
-Screenshots show a clean Android emulator with the app's example text.
+Screenshots show an earlier Studio interface on a clean emulator. The beta opens with a mode chooser.
 
 ## Features
 
@@ -43,25 +46,25 @@ All listed engines use CPU inference. The language column describes the app's ex
 
 ## Install the app and a model
 
-1. On an **ARM64 device running Android 10 or later**, download the ARM64 APK and `SHA256SUMS.txt` from the same GitHub release. For v0.9.1, use `Get-FileHash .\AniTTS-v0.9.1-arm64-v8a.apk -Algorithm SHA256` on Windows to compare the hash. On Linux run `sha256sum -c SHA256SUMS.txt` beside both downloaded files. Open the APK on the device or use `adb install -r AniTTS-v0.9.1-arm64-v8a.apk`. [GitHub downloads](../../releases)
-2. In **Anime Voice → Models**, tap the model name, pick a pack and choose **Download or resume**. Allow room for installation staging and the completed pack. When installation completes, select the engine under **Settings → AI engine**.
+1. [Install the ARM64 beta](docs/PUBLIC-BETA.md#install-on-your-phone). Skip model installation if you only play an imported library.
+2. In **Studio → Models and downloads**, tap the model name, pick a pack and choose **Download or resume**. Allow room for installation staging and the completed pack. When installation completes, select the engine under **Settings → AI engine**.
 3. For an offline install, place the exact files for one pack in a single folder or a flat ZIP. Keep ONNX sidecars beside their graphs. Copy the folder or ZIP to the phone and use **Import local directory** or **Import local ZIP** for that pack. The app checks pinned filenames, sizes and SHA-256 digests. [Fish INT8 files](https://huggingface.co/crobs808/voicex-s1mini-onnx/tree/d4190d8a5741586f4e4253ff358e8d5e90c33bb5/int8) · [Pocket Q8 and BF16 files](https://huggingface.co/BricksDisplay/Pocket-TTS-ja-GGUF/tree/91b310ef9615d6ae585b38ef67a9e9e9a0f0a42d) · [Qwen GGUF files](https://huggingface.co/BricksDisplay/Qwen3-TTS-12Hz-0.6B-GGUF/tree/9e8a80cfb3b3ecf273e3f4f6ae6f634c88d5787b)
 
 The [model manifests](app/src/main/assets) enumerate the exact files. `pwsh -File tools/fetch-int8.ps1` fetches and verifies the Fish pack into the ignored `.work/model` directory. The [native build guide](experiments/pocket/README.md) includes equivalent commands for the three Pocket packs and Qwen.
 
-Android updates require the same signing certificate. Users moving from a development APK signed by a different key should export personal profiles first and keep that APK. Uninstalling clears the app's installed models and local data.
+Keep the original app while migrating. Beta and stable have separate app IDs and signing keys. Some private development builds already register the same navigation provider as the beta. [Compatibility and rollback](docs/PUBLIC-BETA.md#troubleshooting-and-rollback)
 
 ## Create a custom voice
 
 1. Record a clear, single-speaker clip using your own voice or a speaker who has given permission for voice cloning. In **Voices → Create voice**, enter a display name and choose the MP3 or WAV.
 2. Enter the exact spoken transcript or use **Load transcript from TXT**. Choose an image you have permission to use if you want a profile picture. Select **Save voice**, then **Activate**.
-3. In **Test**, choose the locale, enter new text and tap **Generate and play**. The first request can include model loading and reference conditioning. Select **Save last WAV** after playback to export the result.
+3. In **Studio → Test speech**, choose the locale, enter new text and tap **Generate and play**. The first request can include model loading and reference conditioning. Select **Save last WAV** after playback to export the result.
 
 Profile ZIPs can contain the source recording, transcript, picture and conditioning data. Share them only with the speaker's permission. App-managed models and profiles are stored locally in Android's no-backup directory.
 
 ## Use Android system-wide TTS
 
-Open **Home → Android TTS settings** and select **Anime Voice** as the preferred engine. On Samsung, the system path is usually **Settings → General management → Text-to-speech output → Preferred engine**. In the client app, select its Android or system TTS option and a locale exposed by your active engine. Clients that play their own recordings or use their own speech service must offer Android TTS integration to use Anime Voice.
+In Studio mode, open **Home → Android TTS settings** and select **AniTTS Beta** as the preferred engine. On Samsung, the system path is usually **Settings → General management → Text-to-speech output → Preferred engine**. In the client app, select its Android or system TTS option and a locale exposed by your active engine. Clients that play their own recordings or use their own speech service must offer Android TTS integration to use Anime Voice.
 
 ## Try the experimental CPU modes
 
@@ -71,7 +74,7 @@ Open **Home → Android TTS settings** and select **Anime Voice** as the preferr
 
 ## Prepare offline navigation speech
 
-Open **Home → Navigation voices** or **Settings → Navigation voices and cache**. Select the active voice, language, and speech speed. For Japanese, select phrase categories and distance coverage, or import a list of street names for left and right turn contexts. You can also import or enter complete instructions in any language exposed by the selected engine. Prepared speech is scoped to the selected voice, engine, language, speed, and synthesis settings.
+In Studio mode, open **Studio → Prepare navigation audio** or **Settings → Navigation voices and cache**. Select the active voice, language, and speech speed. For Japanese, select phrase categories and distance coverage, or import a list of street names for left and right turn contexts. You can also import or enter complete instructions in any language exposed by the selected engine. Prepared speech is scoped to the selected voice, engine, language, speed, and synthesis settings.
 
 Preparation runs locally in the background. Live TTS takes priority, and **Resume preparation** picks up the missing phrases. Prepared audio uses available space with a 64 MiB reserve. For large libraries and long instructions, use [PC generation and checked import](docs/voice-library.md). Learned clips use a separate 32 MiB default budget with least-recently-used eviction. Longer items are skipped if they exceed preparation time or audio duration limits and can be retried on resume.
 
@@ -80,7 +83,7 @@ Enable **Hybrid navigation (experimental)** to try compatible Japanese clips wit
 ### Set up HERE WeGo
 
 1. Select Fish and your voice. Choose your transformer and decoder settings **before** preparing audio. For the faster tested CPU path use shared KV, stateful DAC and the optional vocoder arena. Those settings consume additional memory and are experimental.
-2. In **Navigation**, choose **HERE WeGo Japanese**, Essential coverage and **Generate selected categories**. Match WeGo’s speech rate. Enable hybrid navigation if you also want conservative number-format matching and reviewed joins. Generic Japanese, a small OsmAnd pack and custom imported instructions remain available.
+2. In **Studio → Prepare navigation audio**, choose **HERE WeGo Japanese**, Essential coverage and **Generate selected categories**. Match WeGo’s speech rate. Enable hybrid navigation if you also want conservative number-format matching and reviewed joins. Generic Japanese, a small OsmAnd pack and custom imported instructions remain available.
 3. Use **Review prepared pack** to listen to saved phrases and clips. Check each distance and maneuver. In WeGo select Japanese under **Settings → Voice options**. Leave **3D spatial audio** off if guidance is silent. Long-press the route start arrow for a stationary test.
 4. Optionally open **Learning and request history**. Enable local text history and automatic learning to retain successful new Japanese recordings. Use the HERE-only filter to review misses, listen to complete recordings and prepare selected or repeated requests. Switch off logging when finished. Instructions and times can disclose your location. History, exported reports, preparation plans and cached audio have separate lifetimes.
 5. In **Settings → Playback**, choose progressive for the earliest uncached PCM, fully buffered to avoid inference gaps, or adaptive to hold slow speech until complete. Cached hits start immediately in every mode. A long buffer can make an instruction arrive too late. Keep the optional fallback deadline in mind.
@@ -89,17 +92,13 @@ Two repeated WeGo requests reached the Android callback in 12 ms each in a stati
 
 ## Google Maps integration
 
-[Generate an indexed Japanese voice library on a PC](docs/voice-library.md) with the existing Fish model. Kaoruko can rotate whole sentences and recordings, including context-specific delivery and exact-source fallback.
+With an existing compatible client, use Japanese guidance at normal speed and approve the trusted client from **Navigation → Home → Maps integration**. The client can retrieve matching recordings while Navigation is active. Revoke access on Home. Unmatched instructions use the client’s fallback. Neither the APK nor the Windows generator modifies stock Maps.
 
-On-device Japanese dialogue rewriting and identity-bound prepared-audio archives are shared with the a54-android-lab Google Maps research project. The Phase 6 prototype uses the patched Maps package `app.morphe.android.apps.maps` and a prepared archive on an unrooted device; the research repository documents the Maps 26.44 TTS patch, installation and configuration steps, and known limitations. See the Phase 6 integration report (`a54-android-lab/MapsResearch/reports/phase6.md`).
-
-- To use this path, select a spoken dialogue profile under **Navigation voices**, prepare or import the exact complete instructions in **Navigation**, and keep original Maps guidance available as the fallback for unprepared cues.
-- Google Maps still requires the patched side-by-side client and MicroG-RE; unmodified Maps does not use AniTTS.
-- Android Auto projection of a renamed patched Maps client is not supported by Gearhead and remains outside this integration.
+The Galaxy A54 and unrooted S25 Ultra research runs used a separate client and simulated routes. The desktop head unit demonstrated Android Auto playback in that setup. Physical vehicle compatibility and the new beta identity with that client remain unverified. [Setup, privacy and limitations](docs/PUBLIC-BETA.md#maps-and-android-auto) · [Library format](docs/voice-library.md)
 
 ## Compare installed voices
 
-Open **Test → Benchmark installed engines**, choose a prompt and run the comparison. Each installed engine uses the same active reference and prompt. Open **Review and rate this comparison** for the completed run or **Saved comparisons** to reopen an earlier one.
+Open **Studio → Test speech → Benchmark installed engines**, choose a prompt and run the comparison. Each installed engine uses the same active reference and prompt. Open **Review and rate this comparison** for the completed run or **Saved comparisons** to reopen an earlier one.
 
 Play the original reference and the generated clips, then optionally rate speaker resemblance, naturalness, Japanese pronunciation and expression. Each saved result keeps first PCM, total inference time, speed relative to playback, peak process memory, and available battery and thermal readings. Comparisons also record model load, conditioning, PCM block count and an estimate of whether callbacks can sustain immediate playback. Fish comparisons record the decoder configuration and per-graph timings in the exported manifest. Export a single WAV or a ZIP with the original reference, generated WAVs, measurements and ratings through the Android file picker. The ZIP includes private voice material and the prompt. Share it only with permission.
 
@@ -149,10 +148,7 @@ Android clients bind to `AnimeTtsService`. The shared runtime serializes request
 
 ## Roadmap
 
-- Establish repeatable language and pronunciation checks using openly shareable reference material.
-- Expand Android device and TTS client coverage, including cancellation and fallback behavior.
-- Improve model installation diagnostics and document storage requirements per device.
-- Evaluate accelerator feasibility with measured hardware placement and timing before changing the CPU defaults.
+[Navigation milestones and remaining checks](ROADMAP.md). Keep private recordings, real route data, device identifiers, signing material and client software out of source, examples and issue reports.
 
 ## Credits and license
 

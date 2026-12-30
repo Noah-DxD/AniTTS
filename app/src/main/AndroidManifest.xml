@@ -40,9 +40,12 @@
             <meta-data android:name="android.speech.tts" android:resource="@xml/tts_engine" />
         </service>
         <service android:name=".ui.ModelTransfer" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".ui.VoiceTransfer" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".ui.NavigationPreparationService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-started offline synthesis of navigation voice packs. Cancellable and preempted by live TTS." />
         </service>
+        <provider android:name=".tts.PredictiveNavigationProvider"
+            android:authorities="${navigationAuthority}" android:exported="true" />
     </application>
 </manifest>

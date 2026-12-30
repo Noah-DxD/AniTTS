@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src data:">
+<title>AniTTS · Voice review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f4ee;color:#19352e;font:16px/1.5 system-ui,sans-serif}
+main{max-width:820px;margin:auto;padding:5vh 18px}
+header,nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+small{font-size:12px;letter-spacing:.11em;font-weight:700;color:#346454}
+h1{font-size:clamp(28px,5vw,41px);letter-spacing:-.04em;margin:4px 0}
+progress{display:block;width:100%;height:13px;accent-color:#147656;margin:8px 0 24px}
+article{background:white;border:1px solid #d5dfd9;padding:clamp(16px,4vw,36px);border-radius:18px;margin:12px 0 18px;box-shadow:0 6px 16px #16342506}
+button,select,input{font:inherit;color:inherit;background:white;border-radius:10px;border:1px solid #bfcec5;padding:11px 14px;max-width:100%}
+button,select{cursor:pointer}
+button{font-weight:600}
+button:hover{border-color:#0a7759}
+:focus-visible{outline:3px solid #c38324;outline-offset:3px}
+button:disabled{opacity:.52;cursor:default}
+#approve{color:white;background:#09664c}
+#flag{color:#953f1d;background:#fff2e8;border-color:#ffc9a9}
+#cue,#note,audio{width:100%;margin:7px 0 16px}
+#spoken{font-size:clamp(22px,4vw,29px);font-weight:600;margin:22px 0 6px;min-height:2em}
+#source,#hint,footer,p{color:#425a53}
+#source{font-size:15px;min-height:24px}
+#hint{margin-top:0;font-size:14px}
+#status{font-weight:650}
+footer{margin-top:20px;font-size:14px}
+@media(max-width:500px){button{padding:10px 11px}nav button{flex:1}.row{gap:7px}}
+</style>
+<main>
+<header><div><small>ANITTS　/　JAPANESE NAVIGATION</small><h1>Review recordings</h1></div><button id="save">Export decisions</button></header>
+<p>Listen for the direction, distance, turn order and pronunciation. Flag any uncertainty. Decisions stay on this device.</p>
+<div class="row"><strong id="summary"></strong><button id="nextOpen">Next unreviewed</button></div>
+<progress id="progress"></progress>
+<label for="cue">Instruction and take</label><select lang="ja" id="cue"></select>
+<article>
+<div class="row"><small id="meta"></small><span id="status" role="status"></span></div>
+<div id="spoken" lang="ja"></div><div id="source"></div>
+<audio controls preload="metadata" id="player"></audio>
+<p id="hint">Listen to the complete recording to enable approval.</p>
+<label for="note">Notes</label><input id="note" maxlength="400" placeholder="Optional feedback" autocomplete="off">
+<nav><button id="approve" disabled>Approve</button><button id="flag">Flag for review</button><button id="reset">Clear decision</button></nav>
+</article>
+<nav><button id="prev">← Previous</button><span id="position"></span><button id="next">Next →</button></nav>
+<footer><span id="storage"></span><button id="load">Import decisions</button><input id="file" type="file" accept=".json" hidden></footer>
+<p>Private copy of the decoded Opus recordings. Export a backup before closing. Reviewing a take does not install it or change the pack.</p>
+</main>
+<script>
+const bank=/*DATA*/null;
+const el=id=>document.getElementById(id);
+const rows=bank.rows, player=el('player'), cue=el('cue'), store='anitts-review-'+bank.pack;
+let i=0, marks={}, started=false, continuous=false;
+function validate(raw){
+  if(raw.pack!==bank.pack || !raw.decisions || typeof raw.decisions!=='object' || Array.isArray(raw.decisions)) throw Error();
+  for(const [key,mark] of Object.entries(raw.decisions)){
+    if(!rows.some(r=>r.key===key)||!['pending','approved','flagged'].includes(mark.state)||
+      typeof mark.note!=='string'||mark.note.length>400) throw Error();
+  }
+  return raw.decisions;
+}
+const serialize=()=>JSON.stringify({pack:bank.pack,decisions:marks},null,2);
+try{const saved=localStorage.getItem(store);if(saved)marks=validate(JSON.parse(saved));el('storage').textContent='Saved locally in this browser'}
+catch{el('storage').textContent='Browser storage unavailable. Export to keep progress.'}
+function current(){return marks[rows[i].key]||{state:'pending',note:''}}
+function refresh(){
+  const all=Object.values(marks), good=all.filter(x=>x.state==='approved').length, bad=all.filter(x=>x.state==='flagged').length;
+  el('summary').textContent=good+' approved · '+bad+' flagged · '+(rows.length-good-bad)+' remaining';
+  el('progress').max=rows.length;el('progress').value=good+bad;
+  el('status').textContent={approved:'Approved',flagged:'Flagged',pending:'Unreviewed'}[current().state];
+  el('nextOpen').disabled=good+bad===rows.length;
+  rows.forEach((r,j)=>{
+    const state=marks[r.key]?.state;
+    cue.options[j].text=(state==='approved'?'✓ ':state==='flagged'?'! ':'')+(j+1)+' · '+r.source+' · '+r.style.toLowerCase()+' '+r.take;
+  });
+}
+function persist(){
+  try{localStorage.setItem(store,serialize())}catch{el('storage').textContent='Export to keep progress.'}
+  refresh();
+}
+function mark(state){marks[rows[i].key]={state,note:el('note').value};persist()}
+function show(j){
+  player.pause(); i=j;cue.selectedIndex=i;
+  started=false;continuous=false;el('approve').disabled=true;
+  el('hint').textContent='Listen to the complete recording to enable approval.';
+  const r=rows[i];
+  player.src='data:audio/wav;base64,'+r.audio;
+  el('meta').textContent=r.style+'　/　TAKE '+r.take;
+  el('spoken').textContent=r.sentence;
+  el('source').textContent=r.source===r.sentence?'Exact Maps wording':'Maps requested '+r.source;
+  el('note').value=current().note;
+  el('position').textContent=(i+1)+' of '+rows.length;
+  el('prev').disabled=i===0;el('next').disabled=i===rows.length-1;
+  refresh();
+}
+function pending(from){
+  for(let n=0;n<rows.length;n++){
+    const j=(from+n)%rows.length;
+    if(!marks[rows[j].key]||marks[rows[j].key].state==='pending')return j;
+  }
+  return i;
+}
+player.onplay=()=>{if(player.currentTime<.08){started=true;continuous=true}};
+player.onseeking=()=>{continuous=player.currentTime<.08};
+player.onended=()=>{
+  if(player.ended&&started&&continuous){
+    el('approve').disabled=false;
+    el('hint').textContent='Check the spoken instruction before approving.';
+  }
+};
+el('approve').onclick=()=>mark('approved');
+el('flag').onclick=()=>mark('flagged');
+el('reset').onclick=()=>mark('pending');
+el('note').oninput=()=>mark(current().state);
+el('nextOpen').onclick=()=>show(pending(i+1));
+el('prev').onclick=()=>show(i-1);el('next').onclick=()=>show(i+1);
+el('save').onclick=()=>{
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([serialize()],{type:'application/json'}));
+  link.download='AniTTS-review-'+bank.pack.slice(0,10)+'.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+};
+el('load').onclick=()=>el('file').click();
+el('file').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  try{
+    if(file.size>2000000)throw Error();
+    const incoming=validate(JSON.parse(await file.text()));
+    if(confirm('Replace your current decisions with this backup?')){marks=incoming;persist();show(pending(0))}
+  }catch{alert('Choose a decision file exported for this exact pack.')}
+  e.target.value='';
+};
+rows.forEach(()=>cue.add(new Option('')));cue.onchange=()=>show(cue.selectedIndex);show(pending(0));
+</script>
+</html>

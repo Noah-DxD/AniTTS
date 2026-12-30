@@ -1,3 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <queries><package android:name="dev.animetts.probe" /></queries>
+    <!-- Debug only. Lets local voice list fixtures use a loopback address. -->
+    <application android:networkSecurityConfig="@xml/local_fixtures" />
 </manifest>

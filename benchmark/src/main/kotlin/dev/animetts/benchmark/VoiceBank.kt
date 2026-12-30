@@ -12,7 +12,6 @@ import dev.animetts.storage.digestFile
 import dev.animetts.storage.publish
 import dev.animetts.tts.KaorukoDelivery
 import dev.animetts.tts.NavigationLibrary
-import dev.animetts.tts.NavigationReading
 import dev.animetts.tts.NavigationPackArchive
 import dev.animetts.tts.NavigationPackArchive.Identity
 import dev.animetts.tts.NavigationVariations
@@ -140,14 +139,15 @@ internal fun lookupMetrics(file: File, identity: Identity, sources: List<String>
         .put("verifiedP50Us", hits.us(50)).put("verifiedP95Us", hits.us(95)).put("verifiedP99Us", hits.us(99))
 }
 
-private fun review(batch: VoiceBatch, file: File, waves: File?) {
+internal fun review(batch: VoiceBatch, file: File, waves: File?) {
     waves?.mkdirs()
+    val readings = batch.tasks.associate { it.pcm to it.reading }
     file.bufferedWriter().use { writer ->
         for (r in batch.rows) {
             val pcm = r.pcm.readBytes()
             val key = r.pcm.nameWithoutExtension
             val row = JSONObject().put("source", r.source).put("sentence", r.wording.text)
-                .put("reading", NavigationReading.forFish(r.wording.text))
+                .put("reading", readings.getValue(r.pcm))
                 .put("style", r.wording.style.name).put("take", r.number).put("key", key)
                 .put("sha256", pcm.voiceDigest().lowercaseHex()).put("samples", pcm.size / 2)
             writer.appendLine(row.toString())
@@ -182,12 +182,14 @@ fun main(args: Array<String>) {
     val allowed = setOf("--identity", "--reference", "--model", "--manifest", "--input", "--output",
         "--work", "--takes", "--variants", "--workers", "--threads", "--cuda", "--device",
         "--legacy", "--waves", "--lookups", "--metrics", "--profile-dac", "--checks", "--stage-only",
-        "--input-format", "--pack-only")
+        "--input-format", "--pack-only", "--opus", "--first-take")
     require(opts.size * 2 == args.size && opts.keys.all { it in allowed }) { "Invalid or duplicate option" }
     fun file(key: String) = File(requireNotNull(opts[key]) { "Missing $key" })
     fun int(key: String, default: Int) = opts[key]?.toInt() ?: default
     val stageOnly = opts["--stage-only"]?.toBooleanStrict() ?: false
     val packOnly = opts["--pack-only"]?.toBooleanStrict() ?: false
+    val opus = opts["--opus"]?.toBooleanStrict() ?: false
+    require(!opus || packOnly) { "Opus packaging requires checked, staged recordings and --pack-only true" }
     require(!packOnly || (!stageOnly && "--checks" in opts)) { "Pack-only needs checks for every take" }
     require(!stageOnly || ("--waves" in opts && "--legacy" !in opts && "--checks" !in opts))
     val started = System.nanoTime()
@@ -211,7 +213,8 @@ fun main(args: Array<String>) {
     val sources = readVoiceSources(file("--input"), opts["--input-format"] ?: "lines")
     val output = file("--output")
     val batch = VoiceBatch(work, identity, sources, int("--takes", 2), int("--variants", 4),
-        "offline-1/${cuda.sorted()}${if (cuda.isEmpty()) "" else "/heuristic"}/${digestFile(reference)}")
+        "offline-1/${cuda.sorted()}${if (cuda.isEmpty()) "" else "/heuristic"}/${digestFile(reference)}",
+        firstTake = int("--first-take", 1))
     println("Planning ${batch.tasks.size} distinct renders for ${batch.rows.size} entries")
     // A fully cached rebuild does not initialize ORT, load weights or allocate GPU memory.
     val voice by lazy {
@@ -235,11 +238,14 @@ fun main(args: Array<String>) {
     }
     opts["--checks"]?.let { batch.requireChecks(File(it)) }
     val packStart = System.nanoTime()
-    batch.pack(output)
+    batch.pack(output, opus)
     val packSeconds = (System.nanoTime() - packStart) / 1e9
     writeReview()
     opts["--legacy"]?.let { batch.legacy(File(it)) }
-    val metrics = lookupMetrics(output, identity, sources, int("--lookups", 1000))
+    val storage = if (opus) JSONObject().put("format", "ANV3 Opus 96k")
+        .put("instructions", sources.size).put("recordings", batch.tasks.size).put("libraryBytes", output.length())
+        else lookupMetrics(output, identity, sources, int("--lookups", 1000))
+    val metrics = storage
         .put("generated", stats.generated).put("reused", stats.reused).put("retries", stats.retries)
         .put("dacRunSeconds", dacNanos.get() / 1e9).put("renderWorkerSeconds", stats.renderSeconds)
         .put("generatedAudioSeconds", stats.audioSeconds).put("generationSeconds", stats.seconds)

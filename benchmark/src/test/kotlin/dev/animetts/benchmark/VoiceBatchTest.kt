@@ -19,6 +19,16 @@ class VoiceBatchTest {
     private fun batch(identity: NavigationPackArchive.Identity = id, data: List<String> = inputs) =
         VoiceBatch(folder.root, identity, data, 2, 4, "test")
 
+    @Test fun retryUsesTheOriginalTakeNumberAndCacheKey() {
+        fun one(n: Int) = VoiceBatch(folder.root, id, inputs, 1, 4, "test", firstTake = n)
+        assertEquals(batch().tasks.filter { it.take == 2 }, one(2).tasks)
+        assertTrue(one(2).rows.all { it.number == 2 })
+        assertTrue(one(1).tasks.none { it in one(2).tasks })
+        for (bad in listOf(0, -1, 17, Int.MAX_VALUE)) {
+            assertThrows(IllegalArgumentException::class.java) { one(bad) }
+        }
+    }
+
     private fun signal(seed: Long): ShortArray {
         val rng = Random(seed)
         return ShortArray(11025) { (rng.nextInt(16000) - 8000).toShort() }
@@ -58,6 +68,34 @@ class VoiceBatchTest {
         assertEquals(inputs.toSet(), imported.map { it.text }.toSet())
         for (row in imported) assertArrayEquals(row.pcm, bank.read(bank.candidates(row.text).first()))
         assertNotEquals(batch.tasks.first().key, batch(id.copy(temperature = .65f)).tasks.first().key)
+    }
+
+    @Test fun anotherEngineSuppliesFinishedRecordingsUnderItsOwnIdentity() {
+        val irodori = id.copy(profileId = "irodori", backend = "IRODORI")
+        fun wave(seed: Long) = folder.newFile().apply {
+            val pcm = java.nio.ByteBuffer.allocate(22050).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            signal(seed).forEach { pcm.putShort(it) }
+            writeBytes(NavigationPackArchive.pcm16Wave(pcm.array(), 44100))
+        }
+        val rows = listOf(RenderedVoice("右折してください。", 1, "右折してください。", wave(1)),
+            RenderedVoice("右折してください。", 3, "うせつしてください。", wave(2)), RenderedVoice("左折してください。", 2, "左折してください。", wave(3)))
+        val batch = VoiceBatch.rendered(folder.newFolder(), irodori, rows)
+        batch.load()
+        val pack = folder.newFile()
+        batch.pack(pack)
+        val bank = NavigationLibrary.open(pack, irodori, true)
+        assertEquals("IRODORI", bank.identity.backend)
+        assertEquals(listOf(1, 3), bank.candidates("右折してください。").map { it.number })
+        assertEquals(1, bank.candidates("左折してください。").size)
+        assertThrows(IllegalArgumentException::class.java) { NavigationLibrary.open(pack, id) }
+        // Another file, reading or voice is another recording. Its old check can't be reused.
+        fun key(r: RenderedVoice, who: NavigationPackArchive.Identity = irodori) = VoiceBatch.rendered(folder.root, who, listOf(r)).tasks.single().key
+        assertEquals(4, setOf(key(rows[0]), key(rows[0].copy(wave = rows[1].wave)), key(rows[0].copy(reading = "みぎ")), key(rows[0], id)).size)
+        assertThrows(IllegalArgumentException::class.java) { VoiceBatch.rendered(folder.root, irodori, rows + rows[0]) }
+        val same = VoiceBatch.rendered(folder.newFolder(), irodori, listOf(rows[0], rows[2].copy(wave = rows[0].wave)))
+        assertThrows(IllegalArgumentException::class.java) { same.load() }
+        val unknown = VoiceBatch.rendered(folder.newFolder(), id.copy(backend = "OTHER"), rows).apply { load() }
+        assertThrows(IllegalArgumentException::class.java) { unknown.pack(folder.newFile()) }
     }
 
     @Test fun interruptedAndCorruptedJobsAreRepairedIndividually() {

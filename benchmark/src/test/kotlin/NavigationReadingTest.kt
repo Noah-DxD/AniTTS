@@ -21,7 +21,11 @@ class NavigationReadingTest {
                 assertEquals(kana + suffix, NavigationReading.forFish(kanji + suffix))
             }
         }
-        for (s in listOf("試験北通りへ進みます。", "北試験駅へ進みます。", "試験北に進みます。",
+        assertEquals("きたのほうですよ", NavigationReading.forFish("北の方ですよ"))
+        assertEquals("まずなんとうに進んで、続いて斜め左だよ", NavigationReading.forFish("まず南東に進んで、続いて斜め左だよ"))
+        assertEquals("ひがしに行って、続いて左に行きましょう", NavigationReading.forFish("東に行って、続いて左に行きましょう"))
+        assertEquals("出口のほう、そのあと左のほうですよ", NavigationReading.forFish("出口の方、そのあと左の方ですよ"))
+        for (s in listOf("北の方言です。", "試験の方ですよ", "試験北通りへ進みます。", "北試験駅へ進みます。", "試験北に進みます。",
             "北口です。", "北へ行く例文", "国道００７号", "５１マイル先", "１２３４５車線",
             "1.5車線", "試験七番街", "番地１２３", "試験A5号", "二百百メートル先"))
             assertEquals(s, NavigationReading.forFish(s))
@@ -41,6 +45,35 @@ class NavigationReadingTest {
             "300m先、8000m先、3000m先" to "さんびゃくメートル先、はっせんメートル先、さんぜんメートル先"
         )
         for ((written, spoken) in examples) assertEquals(written, spoken, NavigationReading.forFish(written))
+    }
+
+    @Test fun trafficControlsAreSpokenOnlyAtAnExplicitTurn() {
+        assertEquals("しんごうをひだりほうこうです", NavigationReading.forFish("信号を左方向です"))
+        assertEquals("いちじていしの道路標識で、みぎほうこうです、続いて ひだりほうこうです",
+            NavigationReading.forFish("一時停止の道路標識で、右方向です、続いて 左方向です"))
+        assertEquals("信号を通過します", NavigationReading.forFish("信号を通過します"))
+    }
+
+    @Test fun misreadManeuverWordsGetReadingsOnlyInTheirInstruction() {
+        val examples = mapOf(
+            "およそ 300 メートル先、、斜め右方向に曲がります" to "およそ さんびゃくメートル先、、ななめみぎほうこうにまがります",
+            "左車線を使用して斜め左方向に曲がります" to "左車線を使用してななめひだりほうこうにまがります",
+            "およそ 200 メートル先、、右方向です" to "およそ ニヒャクメートル先、、みぎほうこうです",
+            "およそ 400 メートル先、、右車線を進みます" to "およそ ヨンヒャクメートル先、、右車線を進みます",
+            "左方向です、続いて 目的地は右側です。" to "ひだりほうこうです、続いて もくてきちはみぎがわです。",
+            "およそ 50 メートル先、、目的地です。" to "およそ ごじゅうメートル先、、もくてきちです。",
+            "ロータリーの3 つ目の出口を出ます" to "ロータリーの、みっつめの出口を出ます",
+            "左車線を使用して出口を出ます" to "左車線を使用してでぐちを出ます",
+            "出口を出ます" to "でぐちを出ます",
+            "中央車線を使用して右方向です" to "ちゅうおうしゃせんを使用してみぎほうこうです",
+            "直進します" to "ちょくしんします",
+            "右方向です、続いて 直進します" to "みぎほうこうです、続いて、ちょくしんします",
+            "U ターンします" to "ユーターンします",
+            "その道路にはいります" to "その道路に、はいります",
+        )
+        for ((written, spoken) in examples) assertEquals(written, spoken, NavigationReading.forFish(written))
+        for (s in listOf("目的地に到着しました。", "試験出口通りに進みます", "中央車線通りです", "試験目的地公園です"))
+            assertEquals(s, NavigationReading.forFish(s))
     }
 
     @Test fun phase10ListKeepsSpacesAndRejectsStaleDigestOrDuplicate() {

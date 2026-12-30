@@ -6,6 +6,7 @@ Original AniTTS application and tooling code use [Apache-2.0](LICENSE). The upst
 
 | Component | Pin and terms | Distribution and attribution |
 | --- | --- | --- |
+| libopus | [Xiph.Org libopus 1.6.1](https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz), BSD-style license | The release includes the ARM64 decoder and local JNI bridge. The build copies the pinned archive’s COPYING file to assets/licenses/libopus.txt. |
 | Fish Speech | [S1 source revision `d3df505`](https://github.com/fishaudio/fish-speech/tree/d3df50503b36314a964f66cac1af1e19e95bcfa3), Apache-2.0 | Copyright 2024 Fish Audio. The project adapts the S1 inference and tokenizer behavior into Kotlin. The pinned upstream license and Fish attribution accompany the source and APK. |
 | ONNX Runtime Android | [v1.27.0](https://github.com/microsoft/onnxruntime/tree/v1.27.0), MIT | Copyright Microsoft Corporation. App Java and native runtime. The complete ORT third-party notice bundle ships with the APK. The benchmark uses the desktop build of the same version. |
 | Kotlin standard library | [1.9.25](https://github.com/JetBrains/kotlin/tree/v1.9.25), Apache-2.0 | JetBrains and Kotlin contributors. Kotlin license, copyright and NOTICE are packaged. |

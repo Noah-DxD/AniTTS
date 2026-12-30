@@ -1,29 +1,25 @@
-# AniTTS v0.9.1 · HERE WeGo navigation
+# AniTTS v0.10.0 public beta for Android
 
-AniTTS can now prepare Japanese guidance in the wording WeGo actually sends, learn successful instructions locally and buffer uncached speech. **If WeGo is silent, turn off 3D spatial audio in WeGo’s voice options.** Spatial playback remains unresolved.
+**Download AniTTS-v0.10.0-beta-arm64-v8a.apk** and compare it with SHA256SUMS.txt. Requires Android 10 or later and ARM64. Open the APK and launch **AniTTS Beta**.
 
-## Set up navigation
+[Setup, Maps requirements and rollback](https://github.com/Noah-DxD/AniTTS/blob/main/docs/PUBLIC-BETA.md) · [Windows voice generator](https://github.com/Noah-DxD/AniTTS-Studio/releases/tag/v0.3.0) · [Licenses](https://github.com/Noah-DxD/AniTTS/blob/main/THIRD_PARTY_NOTICES.md)
 
-1. Select your engine, voice and speech settings. In **Navigation**, choose **HERE WeGo Japanese** and **Generate selected categories**. Essential coverage offers 19 complete phrases and 13 clips, including observed turns and related variants. Generic Japanese, OsmAnd Japanese and imported instructions are also available.
-2. Use **Review prepared pack** to hear the saved phrases and clips while stationary. Optional hybrid matching recognizes kanji, Arabic and full-width metric distances, decimal forms, immediate turns, chained maneuvers and lane wording. It retains complete compatible clauses. Uncertain matches go to full synthesis. Named clips still need review.
-3. For automatic reuse, open **Learning and request history**. Enable **Save detailed navigation text locally** and **Learn completed Japanese instructions**. Review the HERE-only history, listen to recordings and prepare selected or repeated misses. Completed speech can be promoted without generating it again. Live speech interrupts preparation.
-4. Choose **Settings → Playback**. Progressive remains the default. Fully buffered waits for the entire instruction. Adaptive measures incoming speech and holds slow requests until complete. Cached recordings bypass the wait.
+## Choose how to use it
 
-**Privacy**
+- **Navigation** plays prepared Japanese instructions without a model. Choose Voices → Add from a file, install a trusted .anv library and play a sample on Home. Settings controls storage and Simple, Varied or Rich playback.
+- **Studio** creates voices, generates and reviews navigation recordings with Fish, and supports Android system TTS. Switch back to Studio to resume general synthesis.
+- **Windows** users can generate an .anv with AniTTS Studio 0.3.0 and copy it to the phone. No voice pack or model weights are bundled.
 
-History and learning are off by default. Exact instructions and timestamps can reveal locations. The app keeps up to 200 request records outside Android backup. Diagnostic logcat events omit text. Exporting private text requires a separate choice. Clearing history leaves learned audio, prepared audio, preparation plans and exported files under separate controls.
+## Before installing
 
-## Galaxy S25 Ultra results
+This beta has a separate app ID and signing key. Keep your public v0.9.1 installation. Transfer personal voices by exporting profile ZIPs and importing them into the beta. Reimport navigation libraries separately. A private test build that registers the same navigation provider can prevent installation. Keep its data and use a separate device in that case.
 
-- In a stationary WeGo simulation, neither of the first two Fish requests hit cache. One was cancelled before PCM. After preparing that turn and learning the other, both hit. With spatial audio off and adaptive playback, both reached first PCM in 12 ms. A third unfamiliar named turn missed. These observations cannot establish general route coverage.
-- An independent six-cue test improved from four hits to six, with 9 ms median and 19 ms worst repeated first PCM. This was cached delivery.
-- The full Essential pack held 6.29 MiB of PCM. Finishing the pack with six entries already present took 167.050 seconds. Direct cached replays reached first PCM in 2 ms median for 19 whole phrases and 10 ms median for 11 compositions. Automatic readback matched only three of these 30 transcripts. Recognition errors and speech errors both affect this screen.
-- On a 5.759-second uncached Fish example, warm progressive delivery started at 2.220 seconds with a 7.644-second estimated PCM shortfall. Full and adaptive delivery reduced that shortfall to zero but delayed first PCM to 16.336 and 17.558 seconds. Either policy can be too late for a new maneuver.
-- Android file synthesis produced valid mono PCM16 WAV files that MediaPlayer could decode, including with an MP3 extension. Both spatial WeGo callbacks completed in the tested window. Actual spatial audibility and the cause of the reported silence remain unverified. WeGo routing had network available. Independent TTS tests ran offline.
-- All ten cold and warm WAVs across the five original configurations matched v0.9.0. No new model, weight change or neural acceleration is included. Automatic readback flagged ambiguous wording on some Japanese samples. **Check distances and directions yourself before relying on prepared speech.**
+## Experimental navigation
 
-[Measurements and reproduction](docs/V0.9.1-HERE-COMPATIBILITY.md) · [Japanese patterns](docs/HERE-PATTERNS.md) · [HERE sources and privacy](docs/HERE-SOURCES.md)
+**Stock Google Maps cannot play these libraries.** Integration requires a separate compatible client, which is not distributed with this beta. Access is off by default. Allow only a trusted client in Navigation mode and keep its own fallback voice available. On a supported Android Auto setup, choose the compatible client explicitly.
 
-## Install or update
+Previous handset and Android Auto desktop simulations used a separate research client. The isolated A54 beta check verified import and decoding of one Windows-generated recording without model weights. Physical cars, real driving, long sessions and end-to-end integration of this new beta identity with the client remain unverified.
 
-Download `AniTTS-v0.9.1-arm64-v8a.apk` and `SHA256SUMS.txt`. Verify the SHA-256 checksum, then open the APK or run `adb install -r AniTTS-v0.9.1-arm64-v8a.apk`. Requires ARM64 and Android 10 or later. This APK uses the v0.9.0 release signing certificate. A debug installation needs an update signed with its own key. Do not uninstall a debug build containing private data to resolve a signature conflict. Model packs and voices are separate. [Setup](README.md#install-the-app-and-a-model) · [Model terms](THIRD_PARTY_NOTICES.md) · [Changelog](CHANGELOG.md)
+Generated instructions can be wrong, missing or delayed. Listen to recordings before approving them. Follow signs, traffic laws and actual road conditions. Park safely before configuration and review.
+
+Use only voices you have explicit permission to reproduce. Fish S1 Mini is offered for noncommercial use unless separately licensed. Protect profile ZIPs, recordings and history when reporting issues.

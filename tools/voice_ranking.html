@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>AniTTS · Instruction rankings</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f4f6f5;color:#142e33;font:16px/1.5 system-ui,sans-serif;margin:0;font-variant-numeric:tabular-nums}
+main{max-width:1130px;margin:auto;padding:40px 4vw}
+header{color:#0a685b;letter-spacing:.13em;font-weight:700;font-size:.8rem;text-transform:uppercase}
+h1{font-size:clamp(1.9rem,4vw,2.9rem);line-height:1.15;letter-spacing:-.04em;margin:.3em 0}
+p{color:#4a6368;margin:0 0 1.4rem}
+nav,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button,input{font:inherit;font-size:.93rem;padding:.54em .95em;border:1px solid #bdcecc;background:white;color:inherit;border-radius:8px}
+input{flex:1;min-width:190px}
+button{cursor:pointer;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true]{color:white;background:#09675d;border-color:#09675d}
+section{display:grid;grid-template-columns:repeat(4,1fr);margin:18px 0;padding:17px 0;background:#163b40;color:#ceebe5;border-radius:12px}
+section div{padding:0 20px;font-size:.87rem}
+strong{display:block;color:white;font-size:1.8rem;letter-spacing:-.03em}
+section div:last-child strong{color:#93e5c4}
+article{background:white;border:1px solid #d5dfdd;border-radius:12px;overflow:auto;max-height:58vh}
+table{width:100%;border-spacing:0;font-size:.93rem}
+td,th{text-align:right;padding:10px 15px;border-bottom:1px solid #e6edeb}
+th{position:sticky;top:0;background:#edf2f1;white-space:nowrap;font-size:.82rem;color:#355659}
+td:nth-child(2),th:nth-child(2){text-align:left;min-width:230px;white-space:pre-wrap}
+td:nth-child(3){background:linear-gradient(to right,#dcf3ea var(--share),transparent var(--share))}
+td:last-child{font-weight:700;color:#09675d}
+footer{margin:14px 0;color:#4a6368;font-size:.87rem}
+footer span{margin-right:auto}
+@media(max-width:730px){main{padding-top:20px}section{grid-template-columns:1fr 1fr;gap:10px}strong{font-size:1.5rem}td,th{padding:9px}}
+</style>
+<main>
+<header>AniTTS &nbsp; / &nbsp; Japanese navigation</header>
+<h1>Instruction rankings</h1>
+<p id="context"></p>
+<nav aria-label="Filter rankings">
+<input id="query" type="search" aria-label="Search instructions" placeholder="Search Japanese text or distance">
+</nav>
+<section aria-live="polite">
+<div>Instructions<strong id="entries"></strong></div>
+<div>Share of matches<strong id="share"></strong></div>
+<div>Existing takes<strong id="current"></strong></div>
+<div>Extra takes planned<strong id="add"></strong></div>
+</section>
+<article>
+<table>
+<thead><tr><th>Rank</th><th>Instruction</th><th>Planned uses</th><th>Routes</th><th>Existing</th><th>Target</th><th>Extra</th></tr></thead>
+<tbody id="results"></tbody>
+</table>
+</article>
+<footer><span id="range"></span><button id="prev">Previous</button><button id="next">Next</button></footer>
+<p>Filters include every instruction at or above the selected frequency. Counts come from route plans. Actual playback can vary. Extra takes add variety to existing instructions.</p>
+</main>
+<script type="application/json" id="data"><!--DATA--></script>
+<script>
+const el = id => document.getElementById(id);
+const {plan, summary} = JSON.parse(el("data").textContent);
+const fmt = n => n.toLocaleString("en-US");
+el("context").textContent = fmt(summary.routes) + " saved routes · " + fmt(summary.matched) + " of " +
+  fmt(summary.planned) + " planned uses matched the library. The full plan grows from " +
+  fmt(summary.existing) + " to " + fmt(summary.target) + " recordings.";
+let minimum = 0, start = 0;
+const page = 100;
+for (const tier of summary.tiers) {
+  const b = document.createElement("button");
+  b.textContent = tier.minimum ? tier.minimum + "+ uses" : "All";
+  b.dataset.min = tier.minimum;
+  b.onclick = () => { minimum = tier.minimum; start = 0; draw(); };
+  el("query").before(b);
+}
+function draw() {
+  for (const b of document.querySelectorAll("nav button"))
+    b.setAttribute("aria-pressed", Number(b.dataset.min) === minimum);
+  const q = el("query").value.trim();
+  const rows = plan.filter(r => r.occurrences >= minimum && r.source.includes(q));
+  const sum = key => rows.reduce((acc, r) => acc + r[key], 0);
+  el("entries").textContent = fmt(rows.length);
+  el("share").textContent = summary.matched ? (100 * sum("occurrences") / summary.matched).toFixed(1) + "%" : "—";
+  el("current").textContent = fmt(sum("existing"));
+  el("add").textContent = "+" + fmt(sum("additional"));
+  const body = el("results");
+  body.replaceChildren();
+  for (const row of rows.slice(start, start + page)) {
+    const tr = body.insertRow();
+    for (const key of ["rank","source","occurrences","routes","existing","target","additional"]) {
+      const td = tr.insertCell();
+      td.textContent = key === "source" ? row.source : fmt(row[key]);
+      if (key === "source") td.lang = "ja";
+      if (key === "occurrences") td.style.setProperty("--share", 100 * row.occurrences / (plan[0].occurrences || 1) + "%");
+    }
+  }
+  el("range").textContent = rows.length ? fmt(start + 1) + "–" + fmt(Math.min(start + page, rows.length)) +
+    " of " + fmt(rows.length) : "No matching instructions";
+  el("prev").disabled = start === 0;
+  el("next").disabled = start + page >= rows.length;
+  document.querySelector("article").scrollTop = 0;
+}
+el("query").oninput = () => { start = 0; draw(); };
+el("prev").onclick = () => { start -= page; draw(); };
+el("next").onclick = () => { start += page; draw(); };
+draw();
+</script>
+</html>

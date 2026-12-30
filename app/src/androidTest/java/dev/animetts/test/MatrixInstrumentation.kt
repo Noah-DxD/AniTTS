@@ -16,6 +16,10 @@ import dev.animetts.tts.Job
 import dev.animetts.tts.BackendBenchmark
 import dev.animetts.tts.NavigationCatalog
 import dev.animetts.tts.NavigationDialogue
+import dev.animetts.tts.AndroidOpus
+import dev.animetts.tts.OpusPackets
+import dev.animetts.tts.NavigationLibrary
+import dev.animetts.tts.NavigationPackArchive
 import dev.animetts.tts.Runtime
 import java.io.File
 import java.io.DataInputStream
@@ -45,6 +49,100 @@ class MatrixInstrumentation : Instrumentation() {
             val models = ModelManager(targetContext)
             val profiles = ProfileStore(targetContext)
             when (arguments.getString("mode")) {
+                "export-navigation-settings" -> {
+                    check(input.isDirectory)
+                    val target = File(input, "device-settings.json")
+                    check(target.createNewFile())
+                    try {
+                        target.outputStream().use { Runtime.get(targetContext).exportLibraryIdentity(it) }
+                    } catch (e: Exception) {
+                        target.delete()
+                        throw e
+                    }
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+                "voice-library" -> {
+                    // Needs the isolated application ID. Never drive a personal installation.
+                    check(targetContext.packageName != "dev.animetts") { "Build with -PtestInstall=true" }
+                    VoiceLibraryProbe(this, Runtime.get(targetContext), output, result)
+                        .run(requireNotNull(arguments.getString("step")), arguments.getString("source"))
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+                "studio-beta-import" -> {
+                    check(targetContext.packageName == "dev.animetts.uitest")
+                    val rt = Runtime.get(targetContext)
+                    check(rt.bankBytes(null) == 0L && !rt.models.ready && rt.profiles.list().isEmpty())
+                    check(!dev.animetts.tts.NavigationAccess.allowed(targetContext))
+                    rt.setNavigationOnly(true)
+                    val file = File(input, "studio.anv")
+                    val choice = file.inputStream().use(rt.voices::fileOptions).last()
+                    val voice = rt.voices.importFile({ file.inputStream() }, "Studio test", choice)
+                    try {
+                        check(rt.voices.status().ready && rt.voices.activeId() == voice.id)
+                        val (text, audio) = rt.voices.preview(voice.id, 0)
+                        check(audio.isNotEmpty())
+                        val scope = requireNotNull(rt.libraryScope(100))
+                        val offer = requireNotNull(rt.preloadLibrary(text, 100, scope))
+                        check(offer.pcm.isNotEmpty() && rt.preloadLibrary(text + "?", 100, scope) == null)
+                        check(rt.confirmLibraryPlayback(text, 100, scope, offer.token))
+                        result.putInt("verified_recordings", voice.recordings)
+                        result.putInt("decoded_bytes", offer.pcm.size)
+                        result.putBoolean("native_opus", OpusPackets.available)
+                    } finally {
+                        rt.voices.remove(voice.id)
+                    }
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+                "exercise-indexed-pack" -> {
+                    exerciseIndexedPack(Runtime.get(targetContext), input, result)
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+                "start-pack-session", "end-pack-session" -> {
+                    packSession(Runtime.get(targetContext), input, result,
+                        arguments.getString("mode") == "start-pack-session")
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
+                "review-indexed-pack" -> {
+                    // Private inputs only. No installation, model, voice change or playback.
+                    val json = JSONObject(File(input, "voice-settings.json").readText())
+                    val identity = NavigationPackArchive.identity(json.optJSONObject("identity") ?: json)
+                    val bank = NavigationLibrary.open(File(input, "review.anv"), identity, verifyAll = true)
+                    val export = if (arguments.getString("exportPcm") == "true") {
+                        check(bank.recordings <= 256)
+                        File(input, "decoded").also { check(it.mkdir()) }
+                    } else null
+                    val seen = hashSetOf<String>()
+                    val times = mutableListOf<Long>()
+                    val nativeBefore = OpusPackets.decoded.get()
+                    AndroidOpus.clear()
+                    try {
+                        for (source in bank.sources) for (take in bank.candidates(source)) {
+                            if (!seen.add(take.sha256)) continue
+                            val start = SystemClock.elapsedRealtimeNanos()
+                            val pcm = bank.read(take, AndroidOpus)
+                            times.add(SystemClock.elapsedRealtimeNanos() - start)
+                            check(pcm.size == take.size)
+                            if (export != null) File(export, "${take.sha256}.pcm").writeBytes(pcm)
+                        }
+                        check(times.size == bank.recordings)
+                        times.sort()
+                        result.putBoolean("opus", bank.compressed)
+                        result.putBoolean("native_available", OpusPackets.available)
+                        result.putLong("native_reads", OpusPackets.decoded.get() - nativeBefore)
+                        result.putInt("instructions", bank.instructions)
+                        result.putInt("recordings", times.size)
+                        result.putLong("read_median_us", times[(times.size - 1) / 2] / 1000)
+                        result.putLong("read_max_us", times.last() / 1000)
+                        result.putLong("read_p95_us", times[(times.size * 95 - 1) / 100] / 1000)
+                    } finally { AndroidOpus.clear() }
+                    finish(Activity.RESULT_OK, result)
+                    return
+                }
                 "review-here-pack" -> {
                     val rt = Runtime.get(targetContext)
                     val profile = NavigationCatalog.Profile.HERE
