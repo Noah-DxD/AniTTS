@@ -1,6 +1,6 @@
 # AniTTS 0.10.0 public beta for Android
 
-**Read this before driving.** Japanese navigation playback has been demonstrated in stationary simulations. A tester reported wired Android Auto success with a private build. Physical use of this beta, long journeys and interruptions such as calls have not been verified. Speech can be wrong, missing, late or left over from an earlier maneuver. Follow signs, traffic laws and actual road conditions. Never rely on generated speech alone. Park safely before changing settings, listening to samples or troubleshooting.
+**Read this before driving.** Japanese navigation playback has been demonstrated in stationary simulations. A tester confirmed that the private build played a custom AniTTS voice through car speakers over wired Android Auto. Physical use of this beta, long journeys and interruptions such as calls have not been verified. Speech can be wrong, missing, late or left over from an earlier maneuver. Follow signs, traffic laws and actual road conditions. Never rely on generated speech alone. Park safely before changing settings, listening to samples or troubleshooting.
 
 ## Choose a starting point
 

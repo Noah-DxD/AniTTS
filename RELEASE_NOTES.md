@@ -18,7 +18,7 @@ This beta has a separate app ID and signing key. Keep your public v0.9.1 install
 
 **Stock Google Maps cannot play these libraries.** Integration requires a separate compatible client, which is not distributed with this beta. Access is off by default. Allow only a trusted client in Navigation mode and keep its own fallback voice available. On a supported Android Auto setup, choose the compatible client explicitly.
 
-Previous handset and Android Auto desktop simulations used a separate research client. The isolated A54 beta check verified import and decoding of one Windows-generated recording without model weights. A tester reported wired Android Auto success with the private build. Physical use of this beta, long sessions and end-to-end integration of this new beta identity with the client remain unverified.
+Previous handset and Android Auto desktop simulations used a separate research client. The isolated A54 beta check verified import and decoding of one Windows-generated recording without model weights. A tester confirmed that the private build played a custom AniTTS voice through car speakers over wired Android Auto. Physical use of this beta, long sessions and end-to-end integration of this new beta identity with the client remain unverified.
 
 Generated instructions can be wrong, missing or delayed. Listen to recordings before approving them. Follow signs, traffic laws and actual road conditions. Park safely before configuration and review.
 

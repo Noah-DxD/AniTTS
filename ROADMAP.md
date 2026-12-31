@@ -12,13 +12,13 @@ The player retrieves a prepared recording for the exact Japanese instruction. A 
 | 2. Playback reliability | Earlier stationary tests used an A54 and an unrooted S25 Ultra. A desktop Android Auto head unit demonstrated departure playback, route changes, voice switches, fallback and reconnects with research builds. |
 | 3. Installation | The beta supports local .anv files and guided recording on the phone. The A54 isolated test imported one Windows Studio 0.3.0 export, decoded it without a model and returned a miss for an unknown cue. |
 | 4. Setup and control | First launch separates Navigation from Studio. Users can review samples, adjust storage, rotate available wordings and revoke access to the voice library. |
-| 5. Everyday use | In progress. First reported success on a factory wired Android Auto head unit with the private research build. Public beta and wireless checks remain open. |
+| 5. Everyday use | In progress. The tester confirmed custom voice playback through the car speakers with the private build. Public beta and wireless checks remain open. |
 
 ### Physical Android Auto
 
-The tester reported success on a 2021 Audi Q2 using wired Android Auto and an unrooted Galaxy S25 Ultra after reinstalling the same research client. This points to installation history as a possible factor. The exact Android Auto eligibility check remains unknown.
+The tester confirmed that the custom AniTTS voice played through the speakers of a 2021 Audi Q2 using factory wired Android Auto and an unrooted Galaxy S25 Ultra. This test used the private build after reinstalling the same research client. This points to installation history as a possible factor. The exact Android Auto eligibility check remains unknown.
 
-The next check is to confirm that the car displays the intended client and plays a known AniTTS recording through the speakers. Record fallback and reconnect results separately. The earlier wireless test on an aftermarket receiver failed before the reinstall and needs a repeat.
+Next, check fallback and reconnects separately. The earlier wireless test on an aftermarket receiver failed before the reinstall and needs a repeat.
 
 The public beta has a separate app identity. Verify client approval, playback and revocation with that identity before claiming support. Longer sessions, interruptions, battery use and recovery remain open.
 

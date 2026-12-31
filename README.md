@@ -94,7 +94,7 @@ Two repeated WeGo requests reached the Android callback in 12 ms each in a stati
 
 With an existing compatible client, use Japanese guidance at normal speed and approve the trusted client from **Navigation → Home → Maps integration**. The client can retrieve matching recordings while Navigation is active. Revoke access on Home. Unmatched instructions use the client’s fallback. Neither the APK nor the Windows generator modifies stock Maps.
 
-The Galaxy A54 and unrooted S25 Ultra research runs used a separate client and simulated routes. The desktop head unit demonstrated Android Auto playback in that setup. A tester also reported success on a factory wired head unit with the private build. See the [physical test status](ROADMAP.md#physical-android-auto) for outstanding checks. [Setup, privacy and limitations](docs/PUBLIC-BETA.md#maps-and-android-auto) · [Library format](docs/voice-library.md)
+The Galaxy A54 and unrooted S25 Ultra research runs used a separate client and simulated routes. The desktop head unit demonstrated Android Auto playback in that setup. A tester confirmed that the private build played a custom AniTTS voice through car speakers over wired Android Auto. See the [physical test status](ROADMAP.md#physical-android-auto) for outstanding checks. [Setup, privacy and limitations](docs/PUBLIC-BETA.md#maps-and-android-auto) · [Library format](docs/voice-library.md)
 
 ## Compare installed voices
 
