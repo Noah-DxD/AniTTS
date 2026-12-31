@@ -41,6 +41,8 @@ You can also use AniTTS as your Android speech engine or save individual lines a
 
 ## Installation
 
+**Using Android Auto?** Install AniTTS on your phone as usual. Read [Android Auto installation](#android-auto-installation) before installing the modified Maps APK.
+
 You'll need an **ARM64 phone running Android 10 or later**. The download is about 90 MiB. If you already have a voice pack, you can skip the model download entirely.
 
 **Upgrading from v0.9.1?** Keep the old app until you've moved your voices. Version 1.0 installs separately. If you're running a private build, read the [upgrade notes](docs/SETUP.md#moving-from-an-earlier-version) first.
@@ -168,6 +170,8 @@ Use this route if you prefer the PC to do the generation. The phone needs only t
 
 You'll need a working voice pack and access to [CustomTTS Gmaps](https://github.com/Noah-DxD/CustomTTS-Gmaps#installation). If you only want to make or preview a voice, you're done once the sample plays.
 
+If you plan to use the car display, check the [Android Auto installation guide](#android-auto-installation) first.
+
 ### Connect AniTTS to Maps
 
 1. First confirm **Home → Play a sample** works in Navigation mode.
@@ -178,13 +182,21 @@ You'll need a working voice pack and access to [CustomTTS Gmaps](https://github.
 6. In the compatible client, set the app language and guidance voice to Japanese. Choose normal speed (100%), unmute directions and check its fallback voice. While parked, use a preview or a supported simulated route. Look for reported playback on AniTTS Home. A missing recording leaves playback to the client, so the voice can change.
 7. To stop sharing, choose **Home → Revoke Maps access**. Switching to Studio also pauses client playback.
 
-### Check the car while parked
+### Android Auto installation
 
-Connect the phone using the car’s supported wired or wireless setup. Open the car’s app drawer. If the compatible app is available, select it and check the guidance volume. Confirm a known instruction plays through the speakers. If only stock Maps appears, use supported navigation. Android Auto decides which apps it shows. [Google’s vehicle testing guidance](https://developer.android.com/training/cars/testing).
+AniTTS runs on your phone. The app you're looking for on the car screen is **CustomTTS Gmaps**. You don't install an APK on the car itself.
 
-I heard my custom voice in the Audi Q2 using a private build on a Galaxy S25 Ultra over wired Android Auto. I used [UnknownAuto](https://github.com/GitMag/UnknownAuto) during that test, but I can't say which change made the difference. AniTTS itself doesn't require UnknownAuto or [Shizuku](https://github.com/RikkaApps/Shizuku). Review any privileged access requested by third-party tools and keep platform security checks enabled.
+When I installed the modified Maps APK with the normal Android installer, it worked on my phone but **only the official Maps app appeared in Android Auto**. I used **UnknownAuto** for the Maps APK in the setup that worked over USB in my 2021 Audi Q2.
 
-Physical car playback with the public 1.0.0 build and wireless playback remain unverified. Check the [roadmap](ROADMAP.md#physical-android-auto) for details. Generated speech can be late, incorrect or absent. Follow signs, traffic laws and actual road conditions. Park safely before making changes.
+**[Installation guide](https://github.com/GitMag/UnknownAuto#install-unknownauto)** · UnknownAuto on GitHub
+
+The guide covers UnknownAuto and [Shizuku](https://github.com/RikkaApps/Shizuku). Review the permissions they request before proceeding. AniTTS itself needs neither tool. The Maps APK is still private.
+
+1. On your phone, check that the custom voice plays in the modified Maps app.
+2. With the car parked, connect the phone and open the Android Auto app launcher. Look for the modified Maps app.
+3. If it appears, open it and check that you hear a familiar instruction through the car speakers. If you only see the official Maps app, use a supported navigation app.
+
+I haven't confirmed wireless playback or verified the public 1.0.0 build in a car. See [Google’s vehicle testing guidance](https://developer.android.com/training/cars/testing) and the [roadmap](ROADMAP.md#physical-android-auto) for details. Generated speech can be late, incorrect or absent. Follow signs, traffic laws and actual road conditions. Park safely before making changes.
 
 ## Installation help
 

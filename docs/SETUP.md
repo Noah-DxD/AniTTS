@@ -11,6 +11,7 @@
 | A voice profile ending in **.zip** | [Import the profile](#moving-from-an-earlier-version) in the Android app’s Studio mode or use it in [Windows Studio](#make-a-library-on-windows). Leave the ZIP closed. |
 | A Windows PC and a phone | [Use the PC](#make-a-library-on-windows) to make the recordings, then copy one file to the phone. |
 | A compatible Maps client | [Connect it](#maps-and-android-auto) after you can play a sample on the phone. |
+| A car with Android Auto | Read [Android Auto installation](#android-auto-installation) before installing the modified Maps APK. |
 
 An **APK** installs an Android app. An **EXE** runs on Windows. A **model** is a large set of files the speech engine uses to make new audio. A **voice profile** tells it whose voice to use. A **library** is a collection of finished recordings in one .anv file. Playing a library does not require the model or profile.
 
@@ -114,6 +115,8 @@ Navigation mode pauses general speech. If another app or an accessibility servic
 
 **This section is optional and access is restricted.** Stock Google Maps uses its own navigation audio. Selecting AniTTS as your Android speech engine does not change it. AniTTS can still make, export and play voices without a compatible Maps client.
 
+If you plan to use the car display, check the [Android Auto installation guide](#android-auto-installation) first.
+
 ### Connect an authorized client
 
 1. First confirm **Home → Play a sample** works in Navigation mode.
@@ -124,13 +127,21 @@ Navigation mode pauses general speech. If another app or an accessibility servic
 6. In the compatible client, set the app language and guidance voice to Japanese. Choose normal speed (100%), unmute directions and check its fallback voice. While parked, use a preview or a supported simulated route. Look for reported playback on AniTTS Home. A missing recording leaves playback to the client, so the voice can change.
 7. To stop sharing, choose **Home → Revoke Maps access**. Switching to Studio also pauses client playback.
 
-### Check the car while parked
+### Android Auto installation
 
-Connect the phone using the car’s supported wired or wireless setup. Open the car’s app drawer. If the compatible app is available, select it and check the guidance volume. Confirm a known instruction plays through the speakers. If only stock Maps appears, use supported navigation. Android Auto decides which apps it shows. [Google’s vehicle testing guidance](https://developer.android.com/training/cars/testing).
+AniTTS runs on your phone. The app you're looking for on the car screen is **CustomTTS Gmaps**. You don't install an APK on the car itself.
 
-A separate research build played a custom voice on a Galaxy S25 Ultra with a factory wired Audi Q2. Its owner reported success after using [UnknownAuto](https://github.com/GitMag/UnknownAuto), an independent installer that changes how installation origin is recorded. That report does not establish the cause or guarantee compatibility. An installer’s success message is not a test of car playback. Neither UnknownAuto nor [Shizuku](https://github.com/RikkaApps/Shizuku) is required for AniTTS. Both are separate from the app. Review any privileged access requested by third-party tools. Keep platform security checks enabled.
+When I installed the modified Maps APK with the normal Android installer, it worked on my phone but **only the official Maps app appeared in Android Auto**. I used **UnknownAuto** for the Maps APK in the setup that worked over USB in my 2021 Audi Q2.
 
-Physical car playback with the public 1.0.0 build and wireless playback remain unverified. Check the [roadmap](../ROADMAP.md#physical-android-auto) for details. Generated speech can be late, incorrect or absent. Follow signs, traffic laws and actual road conditions. Park safely before making changes.
+**[Installation guide](https://github.com/GitMag/UnknownAuto#install-unknownauto)** · UnknownAuto on GitHub
+
+The guide covers UnknownAuto and [Shizuku](https://github.com/RikkaApps/Shizuku). Review the permissions they request before proceeding. AniTTS itself needs neither tool. The Maps APK is still private.
+
+1. On your phone, check that the custom voice plays in the modified Maps app.
+2. With the car parked, connect the phone and open the Android Auto app launcher. Look for the modified Maps app.
+3. If it appears, open it and check that you hear a familiar instruction through the car speakers. If you only see the official Maps app, use a supported navigation app.
+
+I haven't confirmed wireless playback or verified the public 1.0.0 build in a car. See [Google’s vehicle testing guidance](https://developer.android.com/training/cars/testing) and the [roadmap](../ROADMAP.md#physical-android-auto) for details. Generated speech can be late, incorrect or absent. Follow signs, traffic laws and actual road conditions. Park safely before making changes.
 
 ## Check a download
 
