@@ -4,7 +4,7 @@ Play Japanese navigation libraries offline or create speech locally with your ow
 
 **[Installation and setup guide](docs/PUBLIC-BETA.md)** · [Android releases](https://github.com/Noah-DxD/AniTTS/releases) · [AniTTS Studio for Windows](https://github.com/Noah-DxD/AniTTS-Studio/releases/tag/v0.3.0) · [Roadmap](ROADMAP.md)
 
-> **Experimental navigation.** Physical cars and real-world driving have not been verified. Speech can be late, incorrect or absent. Follow signs, traffic laws and actual conditions. Configure and review the voice while parked. Stock Google Maps cannot use these libraries. The separate compatible client is not included.
+> **Experimental navigation.** The public beta has not been verified in a car. Speech can be late, incorrect or absent. Follow signs, traffic laws and actual conditions. Configure and review the voice while parked. Stock Google Maps cannot use these libraries. The separate compatible client is not included.
 
 ### Get started
 
@@ -94,7 +94,7 @@ Two repeated WeGo requests reached the Android callback in 12 ms each in a stati
 
 With an existing compatible client, use Japanese guidance at normal speed and approve the trusted client from **Navigation → Home → Maps integration**. The client can retrieve matching recordings while Navigation is active. Revoke access on Home. Unmatched instructions use the client’s fallback. Neither the APK nor the Windows generator modifies stock Maps.
 
-The Galaxy A54 and unrooted S25 Ultra research runs used a separate client and simulated routes. The desktop head unit demonstrated Android Auto playback in that setup. Physical vehicle compatibility and the new beta identity with that client remain unverified. [Setup, privacy and limitations](docs/PUBLIC-BETA.md#maps-and-android-auto) · [Library format](docs/voice-library.md)
+The Galaxy A54 and unrooted S25 Ultra research runs used a separate client and simulated routes. The desktop head unit demonstrated Android Auto playback in that setup. A tester also reported success on a factory wired head unit with the private build. See the [physical test status](ROADMAP.md#physical-android-auto) for outstanding checks. [Setup, privacy and limitations](docs/PUBLIC-BETA.md#maps-and-android-auto) · [Library format](docs/voice-library.md)
 
 ## Compare installed voices
 
