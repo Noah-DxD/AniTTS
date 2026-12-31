@@ -36,3 +36,7 @@ pwsh -File tools/verify-apk.ps1 -Apk "$apk"
 ```
 
 Verify a new installation on a clean ARM64 test device with `adb install`, launch AniTTS Beta and confirm Android's system TTS settings list it. Use a permitted reference and an installed model for offline synthesis checks. Keep device IDs, device logs, generated audio and reference data out of public artifacts.
+
+## Optional Maps client download
+
+The empty `maps_client_download_url` in `app/src/main/res/values/strings.xml` prompts for a provider link. To offer a direct download, set it to a public HTTPS release page for a compatible client you have permission to distribute. The address is visible in the APK. Never embed credentials or private links. The user reviews the destination before opening it.

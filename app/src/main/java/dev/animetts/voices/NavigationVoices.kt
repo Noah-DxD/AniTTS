@@ -171,7 +171,7 @@ internal class NavigationVoices(
     // Dashboard
 
     @Suppress("DEPRECATION")
-    private fun mapsInstalled() = try {
+    internal fun mapsInstalled() = try {
         context.packageManager.getPackageInfo(PredictiveNavigationProvider.MAPS_PACKAGE, 0)
         true
     } catch (_: PackageManager.NameNotFoundException) { false }

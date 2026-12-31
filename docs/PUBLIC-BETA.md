@@ -59,6 +59,8 @@ The public beta has its own app ID, `dev.animetts.beta`, and signing certificate
 
 **Standard Google Maps does not consume AniTTS libraries.** Selecting AniTTS as the default Android TTS engine does not change this. The research setup used a separate compatible client based on Maps 26.44 with an AniTTS playback adapter. This release does not provide that client, Google software, a patch installer or support for arbitrary Maps versions. If you do not already have a compatible client, you can still create libraries, preview them and use system TTS.
 
+If the expected package is missing, **Home → Maps integration → Download Maps client** accepts an HTTPS link from your client provider. No public client download is configured. Review the destination and verify the publisher before installing. Return to Home after installation. Detection alone does not confirm that the client supports AniTTS or Android Auto. You can skip this step for local playback.
+
 For an existing, trusted client with the adapter installed on the same phone and Android profile:
 
 1. Set the client’s app language and navigation voice to Japanese. Use normal speed (100%), enable spoken directions and check the client’s own fallback voice first. Keep its fallback available.

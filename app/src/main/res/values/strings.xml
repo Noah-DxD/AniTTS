@@ -1,4 +1,5 @@
 <resources>
+    <string name="maps_client_download_url" translatable="false" formatted="false"></string>
     <string name="app_name">AniTTS Beta</string>
     <string name="voice_consent">Use only recordings you have the right to use. Confirm that this is your voice or you have the speaker’s explicit permission to reproduce it. Do not impersonate people or use generated speech to mislead others.</string>
     <string name="speech_notice">Speech quality and accuracy depend on the engine and reference audio. Check every direction, distance and lane before approving it. Generated speech can be wrong even when it sounds natural.</string>

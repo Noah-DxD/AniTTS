@@ -1,5 +1,6 @@
 package dev.animetts.ui
 
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.net.Uri
@@ -236,12 +237,18 @@ internal class NavigationScreens(private val ui: MainActivity, private val rt: R
         heading(maps, "Maps integration")
         ui.label(maps, "Stock Google Maps cannot play .anv voices. A separate compatible client is required and is not included.")
         val approved = NavigationAccess.allowed(ui)
-        val signer = if (now.mapsInstalled) NavigationAccess.signer(ui) else null
+        // Home is rendered on resume, including after installation in the browser.
+        val installed = rt.voices.mapsInstalled()
+        val signer = if (installed) NavigationAccess.signer(ui) else null
         ui.label(maps, when {
             approved -> "Client access enabled"
             signer != null -> "Client detected · Access off"
+            installed -> "Client detected · Cannot verify its signing certificate"
             else -> "No compatible client detected"
         }, color = if (approved) ui.accent else ui.quiet)
+        if (!installed) {
+            wide(maps, "Download Maps client", !ui.busy) { downloadMapsClient() }
+        }
         if (!approved && signer != null) {
             wide(maps, "Allow Maps access", !ui.busy) {
                 ui.confirm("Allow app.morphe.android.apps.maps to request matching voice recordings while Navigation is active? Only allow a trusted client. Its signing certificate starts with " +
@@ -260,6 +267,43 @@ internal class NavigationScreens(private val ui: MainActivity, private val rt: R
         } ?: "No playback reported since startup. Missing instructions use the client’s fallback.")
         ui.label(maps, ui.getString(R.string.navigation_notice), color = ui.warning)
         wide(maps, "Beta guide and safety") { ui.betaGuide() }
+    }
+
+    private fun downloadMapsClient() {
+        fun review(address: String, field: EditText? = null, dialog: AlertDialog? = null) {
+            val url = runCatching { java.net.URI(address.trim()) }.getOrNull()
+            if (url == null || !url.scheme.equals("https", true) || url.host.isNullOrBlank() ||
+                url.rawUserInfo != null || url.port == 0 || url.port > 65535) {
+                val error = "Enter a valid HTTPS link without embedded credentials."
+                if (field == null) ui.alert(error) else field.error = error
+                return
+            }
+            val target = Uri.parse(url.toASCIIString())
+            ui.confirm("Open ${url.rawAuthority} in your browser? Check the publisher before installing. This does not grant access to recordings.", "Open link") {
+                val intent = Intent(Intent.ACTION_VIEW, target).addCategory(Intent.CATEGORY_BROWSABLE)
+                ui.startActivity(intent)
+                dialog?.dismiss()
+            }
+        }
+        val configured = ui.getString(R.string.maps_client_download_url)
+        if (configured.isNotBlank()) return review(configured)
+        val link = EditText(ui).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine()
+            hint = "https://"
+            contentDescription = "Maps client download link"
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        }
+        val dialog = AlertDialog.Builder(ui)
+            .setTitle("Download Maps client")
+            .setMessage("Paste the HTTPS link from your trusted client provider. AniTTS does not host a Maps APK. After installation, return to Home to review access.")
+            .setView(link)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Review link", null)
+            .show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            review(link.text.toString(), link, dialog)
+        }
     }
 
     private fun storage(now: NavigationVoices.Status) {
