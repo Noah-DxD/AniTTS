@@ -1,22 +1,31 @@
 # AniTTS
 
-An offline text-to-speech engine for Android that lets you create a voice from a short recording. You can use it in apps that support Android TTS, save speech as a WAV file or make a Japanese navigation voice pack.
+**Custom Japanese navigation voices for Google Maps and Android Auto.** Start with a short recording of a voice you like. AniTTS turns it into a voice pack for turns, lane changes, motorway exits and arrival announcements.
 
-**[Download the APK](https://github.com/Noah-DxD/AniTTS/releases/download/v1.0.0/AniTTS-v1.0.0-arm64-v8a.apk)** · [Installation](#installation) · [Full guide](docs/SETUP.md) · [AniTTS Studio for Windows](https://github.com/Noah-DxD/AniTTS-Studio) · [Releases](https://github.com/Noah-DxD/AniTTS/releases)
+**[Download the APK](https://github.com/Noah-DxD/AniTTS/releases/download/v1.0.0/AniTTS-v1.0.0-arm64-v8a.apk)** · [Installation](#installation) · [Google Maps setup](#google-maps-setup) · [Full guide](docs/SETUP.md) · [AniTTS Studio for Windows](https://github.com/Noah-DxD/AniTTS-Studio) · [Releases](https://github.com/Noah-DxD/AniTTS/releases)
+
+> **Can I use it with Google Maps today?** You can make and preview voice packs with the public apps. To hear them during a route, you need [CustomTTS Gmaps](https://github.com/Noah-DxD/CustomTTS-Gmaps), which is still private. Stock Google Maps can't play AniTTS packs, even if you set AniTTS as your default Android voice.
 
 ## Why I built it
 
-I wanted to hear a custom voice giving me directions in Japanese through Android Auto. Getting my phone to say “turn left” was the easy part. Getting it to say it *before* I passed the turn was a bit harder.
+I wanted Google Maps to give me directions in Japanese in a voice I picked myself. Getting my phone to say “turn left” was the easy part. Getting it to say it *before* I passed the turn was a bit harder.
 
-A lot of directions repeat, so I started generating them ahead of time. Now the phone can look up a recording and play it straight away. For common directions, a pack can include up to five different wordings so you don't hear the exact same line at every turn.
+After hearing the same directions over and over, I figured I could just make the recordings ahead of time. That also meant I could listen to every line and fix the ones that sounded off before I got in the car.
 
-## Features
+## Google Maps and Android Auto
 
-- Create a voice from an MP3 or WAV and a transcript of what the speaker said.
-- Generate speech locally in Japanese, English or Dutch with Fish Audio. Pocket TTS and Qwen are also available for Japanese.
-- Use AniTTS as your Android speech engine or export individual recordings.
-- Build Japanese navigation packs, listen to each line and redo the ones that sound off.
-- Play finished packs offline without loading a speech model. Choose how much storage to use and how often the wording changes.
+Say you're about 300 metres from a left turn. When the Maps client asks for **およそ300メートル先、左方向です** (“In about 300 metres, turn left”), AniTTS looks up the recording on your phone and plays it. If that instruction is missing, Maps can use its usual voice.
+
+With **Rich** selected, common directions can have up to five different wordings. That way you hear the same voice without the exact same line at every turn. Playback works offline and the phone doesn't need to load a speech model. Maps may still need a connection.
+
+I got my custom voice playing through the speakers of a **2021 Audi Q2** using a Galaxy S25 Ultra, wired Android Auto and a private build. I haven't verified wireless playback or tested the public 1.0.0 build in a car yet.
+
+## Make your own navigation voice
+
+1. **Pick a voice.** Use a short MP3 or WAV of one speaker and type exactly what they said. Only use a voice you have permission to reproduce.
+2. **Choose the directions.** Make a pack on [Android](docs/SETUP.md#make-a-library-on-android) or use [AniTTS Studio on Windows](https://github.com/Noah-DxD/AniTTS-Studio#installation). Studio lets you start with 250 instructions or choose from 4,788.
+3. **Listen and edit.** Check the distances, lanes and turns. Redo any lines that sound wrong. Export the approved recordings as one `.anv` file if you're using a PC.
+4. **Try it on your phone.** Open Navigation in AniTTS, activate the pack and tap **Play a sample**. If you have the private client, follow the [Google Maps setup](#google-maps-setup) to hear it on a route.
 
 ## AniTTS Studio
 
@@ -26,13 +35,9 @@ Studio can generate a pack on the CPU or use an NVIDIA GPU with Irodori. Once yo
 
 [Download Studio for Windows](https://github.com/Noah-DxD/AniTTS-Studio/releases/download/v0.3.0/AniTTS-Studio-Setup.exe) · [Make your first voice pack](docs/SETUP.md#make-a-library-on-windows)
 
-## Google Maps and Android Auto
+## Android text-to-speech
 
-**Stock Google Maps can't play AniTTS voice packs.** I got the custom voice playing through the speakers of a 2021 Audi Q2 using a Galaxy S25 Ultra, wired Android Auto and a private build.
-
-[CustomTTS Gmaps](https://github.com/Noah-DxD/CustomTTS-Gmaps) is still private. That's why its download link shows a 404 if you don't have access. You can use AniTTS and Studio independently. I haven't verified the public 1.0.0 build in a car yet.
-
-Only use voices you have permission to reproduce. Even a natural-sounding recording can get a direction or distance wrong. Review directions while parked and always follow road signs and traffic laws.
+You can also use AniTTS as your Android speech engine or save individual lines as WAV files. Fish Audio supports Japanese, English and Dutch. Pocket TTS and Qwen are also available for Japanese. The navigation packs are currently Japanese only.
 
 ## Installation
 
@@ -159,12 +164,11 @@ Use this route if you prefer the PC to do the generation. The phone needs only t
 
 </details>
 
-<details>
-<summary><strong>Connect a compatible Maps client and check Android Auto (private access)</strong></summary>
+## Google Maps setup
 
-**This section is optional and access is restricted.** Stock Google Maps uses its own navigation audio. Selecting AniTTS as your Android speech engine does not change it. AniTTS can still make, export and play voices without a compatible Maps client.
+You'll need a working voice pack and access to [CustomTTS Gmaps](https://github.com/Noah-DxD/CustomTTS-Gmaps#installation). If you only want to make or preview a voice, you're done once the sample plays.
 
-### Connect an authorized client
+### Connect AniTTS to Maps
 
 1. First confirm **Home → Play a sample** works in Navigation mode.
 2. On **Home → Maps integration**, look for **Download Maps client (private)**. If you see **Client detected**, skip to step 5. The button appears only when the expected package is absent.
@@ -182,7 +186,7 @@ I heard my custom voice in the Audi Q2 using a private build on a Galaxy S25 Ult
 
 Physical car playback with the public 1.0.0 build and wireless playback remain unverified. Check the [roadmap](ROADMAP.md#physical-android-auto) for details. Generated speech can be late, incorrect or absent. Follow signs, traffic laws and actual road conditions. Park safely before making changes.
 
-</details>
+## Installation help
 
 <details>
 <summary><strong>Verify an APK or Windows installer</strong></summary>
