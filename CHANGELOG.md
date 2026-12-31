@@ -2,16 +2,19 @@
 
 This history records public releases and earlier development milestones.
 
-## [0.10.0] Public beta
+## [1.0.0]
+
+- Added a first-run link to AniTTS Studio for Windows and a step-by-step [setup guide](docs/SETUP.md).
+- Added a private Maps download link when the expected package is absent. Access requires GitHub authorization. The APK contains no Maps software or private login details.
 
 - Added a first-launch choice between Navigation and AI Studio. Navigation never downloads a model.
 - Added a Navigation dashboard and voice library to browse, preview, install, resize, update and remove voices in up to four measured sizes. [Voice downloads](docs/voice-library.md#voice-downloads)
 - Added resumable, checksummed voice downloads with atomic replacement, and a local publishing tool. No download source is built in yet.
 - Added up to four other wordings for common Google Maps instructions, and a Variety setting that decides how many of them take turns. Check distances, lanes and turn order by ear. [Wording and lookup](docs/voice-library.md#wording-and-lookup)
 - Added a PC command that records these wordings and adds them to a copy of an existing library.
-- Added a separate beta app ID and signing identity. Transfer voices explicitly from stable. [Install and migrate](docs/PUBLIC-BETA.md)
+- Added a separate app ID and signing identity for 1.0. Transfer voices explicitly from v0.9.1. [Install and migrate](docs/SETUP.md)
 - Added consent prompts for imported voices and samples, a safety guide and an explicit, revocable client grant tied to the installed signer. Maps access is off by default.
-- Added guided on-device generation, verified imports of AniTTS Studio libraries, and an ARM64 libopus decoder. Stock Maps is unsupported. Real vehicles remain unverified.
+- Added guided on-device generation, verified imports of AniTTS Studio libraries, and an ARM64 libopus decoder. Stock Maps is unsupported. The public release still needs physical vehicle testing.
 
 ## [0.9.1] - 2026-12-12
 
@@ -141,7 +144,7 @@ This history records public releases and earlier development milestones.
 - Published the first ARM64 Android release.
 - Added experimental Pocket Japanese Q8 and Qwen3-TTS 0.6B Base GGUF beside Fish S1-mini INT8.
 - Added independently installable model packs, per-engine voice conditioning, cold and warm comparisons, and an external Android TTS client probe.
-- Included local voice creation, profile import and export, preview playback and WAV export. [v0.2.0 release](../../releases/tag/v0.2.0) · [Baseline tests](docs/BENCHMARKS.md)
+- Included local voice creation, profile import and export, preview playback and WAV export. [v0.2.0 release](https://github.com/Noah-DxD/AniTTS/releases/tag/v0.2.0) · [Baseline tests](docs/BENCHMARKS.md)
 
 ## 0.1.0 development milestone
 
@@ -150,11 +153,12 @@ This history records public releases and earlier development milestones.
 - Established the Fish S1-mini INT8 CPU baseline with a standalone ARM64 build, local voice conditioning and Android system TTS.
 - Set up the model and profile storage layout used by later builds. [Fish inference](docs/INFERENCE.md)
 
-[0.9.1]: ../../releases/tag/v0.9.1
-[0.9.0]: ../../releases/tag/v0.9.0
-[0.8.0]: ../../releases/tag/v0.8.0
-[0.7.0]: ../../releases/tag/v0.7.0
-[0.6.0]: ../../releases/tag/v0.6.0
-[0.5.0]: ../../releases/tag/v0.5.0
-[0.4.0]: ../../releases/tag/v0.4.0
-[0.2.0]: ../../releases/tag/v0.2.0
+[1.0.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v1.0.0
+[0.9.1]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.9.1
+[0.9.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.9.0
+[0.8.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.8.0
+[0.7.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.7.0
+[0.6.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.6.0
+[0.5.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.5.0
+[0.4.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.4.0
+[0.2.0]: https://github.com/Noah-DxD/AniTTS/releases/tag/v0.2.0

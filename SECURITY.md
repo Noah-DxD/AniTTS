@@ -2,7 +2,7 @@
 
 ## Supported version
 
-The current supported release series is `0.2.x`.
+The current supported release series is `1.0.x`.
 
 ## Report a vulnerability privately
 

@@ -45,7 +45,7 @@ class ModelTransfer : Service() {
         val intent = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java).putExtra("models", true),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, "model-transfer").setSmallIcon(R.drawable.ic_voice)
-            .setContentTitle("Anime Voice model").setContentText(text).setContentIntent(intent)
+            .setContentTitle("AniTTS model").setContentText(text).setContentIntent(intent)
             .setOnlyAlertOnce(true).setOngoing(true).setProgress(100, percent.coerceAtLeast(0), percent < 0).build()
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

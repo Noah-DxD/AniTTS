@@ -177,9 +177,15 @@ internal class NavigationScreens(private val ui: MainActivity, private val rt: R
         ui.label(ui.page, "How would you like to use this app? You can switch later in Settings.", 16)
         val navigation = ui.block()
         heading(navigation, "Navigation", 22)
-        ui.label(navigation, "Play an offline .anv library without a model. Stock Google Maps cannot use these voices. A separate compatible client is required and is not included.")
+        ui.label(navigation, "Play an offline .anv library without a model. Stock Google Maps cannot use these voices. The optional Maps client requires private GitHub access.")
         ui.label(navigation, ui.getString(R.string.navigation_notice), color = ui.warning)
-        wide(navigation, "Beta guide and safety") { ui.betaGuide() }
+        wide(navigation, "Setup and safety") { ui.setupGuide() }
+        wide(navigation, "AniTTS Studio for Windows") {
+            ui.guarded {
+                ui.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(
+                    "https://github.com/Noah-DxD/AniTTS-Studio/releases/tag/v0.3.0")))
+            }
+        }
         primary(navigation, "Set up Navigation", !ui.busy) { choose(true) }
         val studio = ui.block()
         heading(studio, "AI Studio", 22)
@@ -235,7 +241,7 @@ internal class NavigationScreens(private val ui: MainActivity, private val rt: R
         storage(now)
         val maps = ui.block()
         heading(maps, "Maps integration")
-        ui.label(maps, "Stock Google Maps cannot play .anv voices. A separate compatible client is required and is not included.")
+        ui.label(maps, "Stock Google Maps cannot play .anv voices. The optional Maps client requires private GitHub access.")
         val approved = NavigationAccess.allowed(ui)
         // Home is rendered on resume, including after installation in the browser.
         val installed = rt.voices.mapsInstalled()
@@ -247,7 +253,7 @@ internal class NavigationScreens(private val ui: MainActivity, private val rt: R
             else -> "No compatible client detected"
         }, color = if (approved) ui.accent else ui.quiet)
         if (!installed) {
-            wide(maps, "Download Maps client", !ui.busy) { downloadMapsClient() }
+            wide(maps, "Download Maps client (private)", !ui.busy) { downloadMapsClient() }
         }
         if (!approved && signer != null) {
             wide(maps, "Allow Maps access", !ui.busy) {
@@ -266,7 +272,7 @@ internal class NavigationScreens(private val ui: MainActivity, private val rt: R
             "Last played in Maps " + ago(it)
         } ?: "No playback reported since startup. Missing instructions use the client’s fallback.")
         ui.label(maps, ui.getString(R.string.navigation_notice), color = ui.warning)
-        wide(maps, "Beta guide and safety") { ui.betaGuide() }
+        wide(maps, "Setup and safety") { ui.setupGuide() }
     }
 
     private fun downloadMapsClient() {
@@ -279,7 +285,14 @@ internal class NavigationScreens(private val ui: MainActivity, private val rt: R
                 return
             }
             val target = Uri.parse(url.toASCIIString())
-            ui.confirm("Open ${url.rawAuthority} in your browser? Check the publisher before installing. This does not grant access to recordings.", "Open link") {
+            val message = if (field == null) {
+                "CustomTTS-Gmaps is private. Sign in to GitHub in your browser with an account that has access. " +
+                    "Without access you may see a 404 page. You can still use voice previews and Studio. " +
+                    "Open the APK link on ${url.rawAuthority}? This does not grant access to recordings."
+            } else {
+                "Open ${url.rawAuthority} in your browser? Check the publisher before installing. This does not grant access to recordings."
+            }
+            ui.confirm(message, "Open link") {
                 val intent = Intent(Intent.ACTION_VIEW, target).addCategory(Intent.CATEGORY_BROWSABLE)
                 ui.startActivity(intent)
                 dialog?.dismiss()
@@ -599,7 +612,7 @@ internal class NavigationScreens(private val ui: MainActivity, private val rt: R
     // Settings
 
     private fun settings() {
-        wide(ui.page, "Beta guide and safety") { ui.betaGuide() }
+        wide(ui.page, "Setup and safety") { ui.setupGuide() }
         status?.let(::variety)
         status?.let(::storage)
         val more = ui.block()

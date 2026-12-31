@@ -1,25 +1,21 @@
-# AniTTS v0.10.0 public beta for Android
+# AniTTS 1.0.0 for Android
 
-**Download AniTTS-v0.10.0-beta-arm64-v8a.apk** and compare it with SHA256SUMS.txt. Requires Android 10 or later and ARM64. Open the APK and launch **AniTTS Beta**.
+**[Download the Android APK](https://github.com/Noah-DxD/AniTTS/releases/download/v1.0.0/AniTTS-v1.0.0-arm64-v8a.apk)** · [Step-by-step guide](https://github.com/Noah-DxD/AniTTS/blob/v1.0.0/docs/SETUP.md) · [SHA-256 checksum](https://github.com/Noah-DxD/AniTTS/releases/download/v1.0.0/SHA256SUMS.txt)
 
-[Setup, Maps requirements and rollback](https://github.com/Noah-DxD/AniTTS/blob/main/docs/PUBLIC-BETA.md) · [Windows voice generator](https://github.com/Noah-DxD/AniTTS-Studio/releases/tag/v0.3.0) · [Licenses](https://github.com/Noah-DxD/AniTTS/blob/main/THIRD_PARTY_NOTICES.md)
+Install on Android 10 or later, ARM64. Open the downloaded APK and tap **Install → Open**. Choose one of these paths.
 
-## Choose how to use it
+- **Open Studio** to make a voice from a recording, generate speech locally or use Android text-to-speech. Download a model when prompted. Fish S1 Mini is for noncommercial use unless separately licensed.
+- **Set up Navigation** to import a Japanese .anv voice library. Choose **Voices → Add from a file**, install it and tap **Home → Play a sample**. Playback needs no model. Adjust storage and wording variety in Settings.
+- **[AniTTS Studio for Windows](https://github.com/Noah-DxD/AniTTS-Studio/releases/tag/v0.3.0)** can generate recordings on a PC. Download **AniTTS-Studio-Setup.exe** only, review the clips, then export an .anv file and copy it to your phone.
 
-- **Navigation** plays prepared Japanese instructions without a model. Choose Voices → Add from a file, install a trusted .anv library and play a sample on Home. Settings controls storage and Simple, Varied or Rich playback.
-- **Studio** creates voices, generates and reviews navigation recordings with Fish, and supports Android system TTS. Switch back to Studio to resume general synthesis.
-- **Windows** users can generate an .anv with AniTTS Studio 0.3.0 and copy it to the phone. No voice pack or model weights are bundled.
+## Upgrading from v0.9.1
 
-## Before installing
+Keep your old app until you have [transferred your profiles](https://github.com/Noah-DxD/AniTTS/blob/v1.0.0/docs/SETUP.md#moving-from-an-earlier-version). Version 1.0 installs separately. The internal ID `dev.animetts.beta` is retained for release candidate compatibility. Private integration builds sharing the same provider may block installation. Keep a working private build intact.
 
-This beta has a separate app ID and signing key. Keep your public v0.9.1 installation. Transfer personal voices by exporting profile ZIPs and importing them into the beta. Reimport navigation libraries separately. A private test build that registers the same navigation provider can prevent installation. Keep its data and use a separate device in that case.
+## Maps access and safety
 
-## Experimental navigation
+Stock Google Maps cannot play these libraries. The optional **Download Maps client (private)** button links to a restricted GitHub asset. A 404 is expected without access. No Maps software, model weights or personal voices are bundled. Android Auto availability varies. A private research build played a custom voice over wired Android Auto in one car. The public release has not been verified end to end in a car.
 
-**Stock Google Maps cannot play these libraries.** Integration requires a separate compatible client, which is not distributed with this beta. Access is off by default. Allow only a trusted client in Navigation mode and keep its own fallback voice available. On a supported Android Auto setup, choose the compatible client explicitly.
+Use voices only with permission. The engine and sample affect speech quality and accuracy. Review every recording while parked. Directions can be wrong, missing or late. Follow traffic laws, signs and actual conditions.
 
-Previous handset and Android Auto desktop simulations used a separate research client. The isolated A54 beta check verified import and decoding of one Windows-generated recording without model weights. A tester confirmed that the private build played a custom AniTTS voice through car speakers over wired Android Auto. Physical use of this beta, long sessions and end-to-end integration of this new beta identity with the client remain unverified.
-
-Generated instructions can be wrong, missing or delayed. Listen to recordings before approving them. Follow signs, traffic laws and actual road conditions. Park safely before configuration and review.
-
-Use only voices you have explicit permission to reproduce. Fish S1 Mini is offered for noncommercial use unless separately licensed. Protect profile ZIPs, recordings and history when reporting issues.
+[Credits](https://github.com/Noah-DxD/AniTTS/tree/v1.0.0#special-thanks) · [Model and software terms](https://github.com/Noah-DxD/AniTTS/blob/v1.0.0/THIRD_PARTY_NOTICES.md) · [Report a problem](https://github.com/Noah-DxD/AniTTS/issues)

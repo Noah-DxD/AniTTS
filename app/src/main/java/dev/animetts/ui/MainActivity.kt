@@ -489,18 +489,18 @@ class MainActivity : Activity() {
         val image = ImageView(this).apply { setImageBitmap(bitmap); scaleType = ImageView.ScaleType.CENTER_CROP; contentDescription = "Voice profile picture" }
         parent.addView(image, LinearLayout.LayoutParams(dp(88), dp(88)))
     }
-    internal fun betaGuide() {
+    internal fun setupGuide() {
         val content = TextView(this).apply {
             setPadding(dp(20), dp(12), dp(20), dp(12))
             textSize = 16f
-            text = getString(R.string.beta_guide)
+            text = getString(R.string.setup_guide)
         }
-        AlertDialog.Builder(this).setTitle("AniTTS 0.10.0 · Public beta")
+        AlertDialog.Builder(this).setTitle("AniTTS 1.0.0 · Setup and safety")
             .setView(ScrollView(this).apply { addView(content) })
             .setPositiveButton("Done", null)
             .setNeutralButton("Online guide") { _, _ ->
                 guarded { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(
-                    "https://github.com/Noah-DxD/AniTTS/blob/main/docs/PUBLIC-BETA.md"))) }
+                    "https://github.com/Noah-DxD/AniTTS/blob/v1.0.0/docs/SETUP.md"))) }
             }.show()
     }
 
@@ -514,7 +514,7 @@ class MainActivity : Activity() {
         label(mode, "Studio", 22, ink, true)
         label(mode, "Generate recordings and use Android TTS. Switch to Navigation to unload the model.")
         button(mode, "Switch to Navigation", !busy) { changeMode(true) }
-        button(mode, "Beta guide and safety") { betaGuide() }
+        button(mode, "Setup and safety") { setupGuide() }
         val voice = block()
         label(voice, "Active voice", color = accent)
         picture(voice, profile?.image)

@@ -2,7 +2,7 @@
 
 ## Playback-only navigation
 
-In the Android beta, **Switch to Navigation** (or **Set up Navigation** on first launch) unloads the AI engine, pauses offline preparation and disables general Android synthesis while this mode is selected. An approved compatible Maps client can retrieve prepared audio while Navigation is active. If no exact indexed match is ready, Maps handles the miss. Switch back to **Studio** to use general TTS or resume a saved job. The last choice persists.
+In the Android app, **Switch to Navigation** (or **Set up Navigation** on first launch) unloads the AI engine, pauses offline preparation and disables general Android synthesis while this mode is selected. An approved compatible Maps client can retrieve prepared audio while Navigation is active. If no exact indexed match is ready, Maps handles the miss. Switch back to **Studio** to use general TTS or resume a saved job. The last choice persists.
 
 **Offline setup** is the default. Copy a trusted indexed `.anv` to the phone, then open **Voices → Add from a file**. Choose an available size and check readiness on **Home**. A PC-generated library uses the same path. Playback needs no Studio setup, model or catalog. Keep the original file to change sizes later.
 
@@ -20,7 +20,7 @@ Guided recording always uses standard Fish, whatever the experimental settings a
 
 ### Make a voice on Windows
 
-[Use the Windows installer and visual pack editor](PUBLIC-BETA.md#make-a-library-on-windows) to generate with CPU or eligible NVIDIA hardware. The separate command-line workflow below has its own prerequisites.
+[Use the Windows installer and visual pack editor](SETUP.md#make-a-library-on-windows) to generate with CPU or eligible NVIDIA hardware. The separate command-line workflow below has its own prerequisites.
 
 ### Make a voice on a PC with one command
 
@@ -224,7 +224,7 @@ A valid confirmation retires **every** ordinal up to and including that event, e
 
 ## Phase 10 preloading
 
-The Android beta exports a read-only playback provider at `dev.animetts.predictive`. The client is separate. External calls require Navigation mode, the expected client package and the signing certificate explicitly accepted on Home. See [client setup and limitations](PUBLIC-BETA.md#maps-and-android-auto). The beta does not register a background predictive speech generator.
+The Android app exports a read-only playback provider at `dev.animetts.predictive`. The client is separate. External calls require Navigation mode, the expected client package and the signing certificate explicitly accepted on Home. See [client setup and limitations](SETUP.md#maps-and-android-auto). The app does not register a background predictive speech generator.
 
 **PC input.** Use `--input-format phase10` with `--input .work/phase10-preload.tsv` in place of the plain instruction file in the example. The first line must be `lookup` or `prepare`. The PC only reads the list. It accepts 1–32 unique rows up to 160 UTF-16 code units each and 32 KiB total. Each row is the first 16 lowercase hex characters of the SHA-256 of the raw UTF-8 text, a tab and the unmodified text. Spaces, repeated punctuation, width and units matter. Keep the list local. For large PC jobs use the default plain lines format.
 

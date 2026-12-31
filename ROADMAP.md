@@ -1,8 +1,8 @@
 # AniTTS navigation roadmap
 
-## 0.10.0 public beta
+## 1.0.0 for Android
 
-[Install and configure the beta](docs/PUBLIC-BETA.md) · [Windows generator](https://github.com/Noah-DxD/AniTTS-Studio) · [Library format](docs/voice-library.md)
+[Install and configure AniTTS](docs/SETUP.md) · [Windows generator](https://github.com/Noah-DxD/AniTTS-Studio) · [Library format](docs/voice-library.md)
 
 The player retrieves a prepared recording for the exact Japanese instruction. A miss leaves the decision to the compatible client. Navigation mode pauses general synthesis. Studio mode handles on-device creation and ordinary Android TTS. Live predictive speech remains deferred.
 
@@ -10,9 +10,9 @@ The player retrieves a prepared recording for the exact Japanese instruction. A 
 | --- | --- |
 | 1. Integrated playback | Local packs, indexed access and the ARM64 decoder are integrated. The separate compatible client is required for Maps playback. |
 | 2. Playback reliability | Earlier stationary tests used an A54 and an unrooted S25 Ultra. A desktop Android Auto head unit demonstrated departure playback, route changes, voice switches, fallback and reconnects with research builds. |
-| 3. Installation | The beta supports local .anv files and guided recording on the phone. The A54 isolated test imported one Windows Studio 0.3.0 export, decoded it without a model and returned a miss for an unknown cue. |
+| 3. Installation | AniTTS supports local .anv files and guided recording on the phone. The A54 isolated test imported one Windows Studio 0.3.0 export, decoded it without a model and returned a miss for an unknown cue. |
 | 4. Setup and control | First launch separates Navigation from Studio. Users can review samples, adjust storage, rotate available wordings and revoke access to the voice library. |
-| 5. Everyday use | In progress. The tester confirmed custom voice playback through the car speakers with the private build. Public beta and wireless checks remain open. |
+| 5. Everyday use | In progress. The tester confirmed custom voice playback through the car speakers with the private build. Public release and wireless checks remain open. |
 
 ### Physical Android Auto
 
@@ -20,9 +20,9 @@ The tester confirmed that the custom AniTTS voice played through the speakers of
 
 Next, check fallback and reconnects separately. The earlier wireless test on an aftermarket receiver failed before the reinstall and needs a repeat.
 
-The public beta has a separate app identity. Verify client approval, playback and revocation with that identity before claiming support. Longer sessions, interruptions, battery use and recovery remain open.
+The public app has a separate app identity. Verify client approval, playback and revocation with that identity before claiming support. Longer sessions, interruptions, battery use and recovery remain open.
 
-## Before stable release
+## Next reliability checks
 
 - Compare successful, missing, late, incorrect and stale instructions separately. Retain fallback when changing routes or reconnecting.
 - Confirm the physical head unit and handset setup while parked. Have a passenger handle observations if further real-world validation is arranged.

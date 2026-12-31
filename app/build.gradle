@@ -7,7 +7,7 @@ if (emulatorBuild) {
     layout.buildDirectory.set(rootProject.layout.projectDirectory.dir('.work/android-x86-build'))
 }
 // A separate app for UI tests that installs beside a personal copy. Maps cannot reach its provider.
-// The beta coexists with public 0.9.1. Reserve the stable ID for the original signing key.
+// Keep the release candidate ID for update compatibility. The legacy ID requires the original key.
 def stableId = providers.gradleProperty('stableId').getOrElse('false').toBoolean()
 def testInstall = providers.gradleProperty('testInstall').getOrElse('false').toBoolean()
 if (testInstall) layout.buildDirectory.set(rootProject.layout.projectDirectory.dir('.work/test-install-build'))
@@ -20,8 +20,8 @@ android {
         manifestPlaceholders = [navigationAuthority: testInstall ? 'dev.animetts.uitest.predictive' : 'dev.animetts.predictive']
         minSdk 29
         targetSdk 35
-        versionCode 11
-        versionName '0.10.0-beta'
+        versionCode 12
+        versionName '1.0.0'
         testInstrumentationRunner 'dev.animetts.test.MatrixInstrumentation'
         ndk { abiFilters(emulatorBuild ? 'x86_64' : 'arm64-v8a') }
     }
