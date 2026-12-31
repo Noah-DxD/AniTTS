@@ -1,63 +1,57 @@
-# AniTTS 1.0.0
+# AniTTS
 
-Make your Android phone read text aloud in a voice you choose, or play a library of recorded Japanese directions. You can make the recordings on your phone or on a Windows PC.
+An offline text-to-speech engine for Android that lets you create a voice from a short recording. You can use it in apps that support Android TTS, save speech as a WAV file or make a Japanese navigation voice pack.
 
-**[Download AniTTS for Android](https://github.com/Noah-DxD/AniTTS/releases/download/v1.0.0/AniTTS-v1.0.0-arm64-v8a.apk)** · [Step-by-step setup](docs/SETUP.md) · [AniTTS Studio for Windows](https://github.com/Noah-DxD/AniTTS-Studio) · [Release files and checksum](https://github.com/Noah-DxD/AniTTS/releases/tag/v1.0.0)
+**[Download the APK](https://github.com/Noah-DxD/AniTTS/releases/download/v1.0.0/AniTTS-v1.0.0-arm64-v8a.apk)** · [Installation guide](docs/SETUP.md) · [AniTTS Studio for Windows](https://github.com/Noah-DxD/AniTTS-Studio) · [Releases](https://github.com/Noah-DxD/AniTTS/releases)
 
-> **Before you download a model**
->
-> Stock Google Maps cannot play AniTTS voices. The experimental Maps client is private. Without access, you can still create voices, play samples, export audio and use Android text-to-speech in compatible apps. You do not need a Maps client for any of those features.
+## Why I built it
 
-## Start here
+I wanted to hear a custom voice giving me directions in Japanese through Android Auto. Getting my phone to say “turn left” was the easy part. Getting it to say it *before* I passed the turn was a bit harder.
 
-You need a 64-bit ARM phone running Android 10 or later. The Android download is about 90 MiB. No model or voice recordings are bundled.
+A lot of directions repeat, so I started generating them ahead of time. Now the phone can look up a recording and play it straight away. For common directions, a pack can include up to five different wordings so you don't hear the exact same line at every turn.
 
-1. On your phone, tap **Download AniTTS for Android** above.
-2. Open **Files** or **My Files**, tap **Downloads**, then tap **AniTTS-v1.0.0-arm64-v8a.apk**.
-3. Tap **Install**, then **Open**. If Android asks for permission, follow the [installation steps](docs/SETUP.md#install-on-your-phone). Keep Play Protect enabled.
-4. Choose what you want to do below. You can switch modes later.
+## Features
 
-| I want to… | Start with |
-| --- | --- |
-| Hear my voice read a sentence | **Open Studio** on Android. [Make a voice and play a sentence](docs/SETUP.md#make-a-voice-on-your-phone). |
-| Play a voice pack I already have | **Set up Navigation**. [Import the .anv file](docs/SETUP.md#import-and-activate-an-offline-library). No model download needed. |
-| Make a navigation pack on my PC | [Download the Windows installer](https://github.com/Noah-DxD/AniTTS-Studio/releases/download/v0.3.0/AniTTS-Studio-Setup.exe). [Follow the Windows steps](docs/SETUP.md#make-a-library-on-windows). |
-| Make a navigation pack with just my phone | **Open Studio**. [Generate and review recordings on Android](docs/SETUP.md#make-a-library-on-android). |
-| Use AniTTS in another app | Stay in **Studio**. [Choose AniTTS as your Android speech engine](docs/SETUP.md#use-android-text-to-speech). |
-| Connect a client I have access to | [Maps and Android Auto setup](docs/SETUP.md#maps-and-android-auto). |
+- Create a voice from an MP3 or WAV and a transcript of what the speaker said.
+- Generate speech locally in Japanese, English or Dutch with Fish Audio. Pocket TTS and Qwen are also available for Japanese.
+- Use AniTTS as your Android speech engine or export individual recordings.
+- Build Japanese navigation packs, listen to each line and redo the ones that sound off.
+- Play finished packs offline without loading a speech model. Choose how much storage to use and how often the wording changes.
 
-**Coming from v0.9.1?** Keep the old app while you move your voices. Version 1.0 installs separately and starts with its own data. [How to transfer your profiles](docs/SETUP.md#moving-from-an-earlier-version).
+## AniTTS Studio
 
-## How the pieces fit together
+You can make a voice pack on your phone, but generating a few thousand recordings takes a while. That's why I made [AniTTS Studio](https://github.com/Noah-DxD/AniTTS-Studio) for Windows.
 
-**Studio on Android** turns text into speech. Give it a recording and the exact words spoken in that recording. You can type a new sentence, listen to it and save the result as a WAV file. Fish supports Japanese, English and Dutch in the app.
+Studio can generate a pack on the CPU or use an NVIDIA GPU with Irodori. Once you've reviewed the recordings, you only need to copy one `.anv` file to your phone. The models stay on the PC.
 
-**[AniTTS Studio on Windows](https://github.com/Noah-DxD/AniTTS-Studio/releases/tag/v0.3.0)** makes Japanese navigation recordings in batches. Try four short previews before starting a large job. Listen, approve the clips you want and export a single **.anv** file. Copy just that file to your phone. The large models stay on the PC.
+[Download Studio for Windows](https://github.com/Noah-DxD/AniTTS-Studio/releases/download/v0.3.0/AniTTS-Studio-Setup.exe) · [Make your first voice pack](docs/SETUP.md#make-a-library-on-windows)
 
-**Navigation on Android** plays the recordings offline. Open **Voices → Add from a file**, install the pack, then tap **Home → Play a sample**. You can choose a storage limit and rotate among available wordings. Navigation pauses general text-to-speech. Use **Settings → Switch to Studio** to turn it back on.
+## Google Maps and Android Auto
 
-## Maps and Android Auto
+**Stock Google Maps can't play AniTTS voice packs.** I got the custom voice playing through the speakers of a 2021 Audi Q2 using a Galaxy S25 Ultra, wired Android Auto and a private build.
 
-A compatible client asks for a recording when it has a direction to read. If the library has no matching recording, the client handles the fallback. The app does not generate a missing direction while you drive.
+The [modified Maps client](https://github.com/Noah-DxD/CustomTTS-Gmaps/releases/tag/coverage11) is still private. That's why its download link shows a 404 if you don't have access. You can use AniTTS and Studio independently. I haven't verified the public 1.0.0 build in a car yet.
 
-The **Download Maps client (private)** button links to [CustomTTS-Gmaps](https://github.com/Noah-DxD/CustomTTS-Gmaps/releases/tag/coverage11). GitHub may show **404** unless your signed-in account has access. AniTTS does not grant access or include Google software. Installing the client does not guarantee that Android Auto will show it.
+Only use voices you have permission to reproduce. Even a natural-sounding recording can get a direction or distance wrong. Review directions while parked and always follow road signs and traffic laws.
 
-One tester confirmed custom voice playback in a 2021 Audi Q2 over wired Android Auto with a separate research build. The public 1.0.0 build has not been verified end to end in a car. [Test results and open questions](ROADMAP.md#physical-android-auto).
+## Getting started
 
-**Use voices with permission.** Quality and accuracy depend on the speech engine and reference audio. A natural-sounding clip can still say the wrong distance or turn. Review every instruction while parked. Follow signs, traffic laws and actual road conditions. Never rely on generated speech alone.
+AniTTS runs on **Android 10 or later (ARM64)**. If you already have a voice pack, you can [import it directly](docs/SETUP.md#import-and-activate-an-offline-library). Otherwise, the [setup guide](docs/SETUP.md) walks you through making your first voice.
 
-## Help and development
+Upgrading from v0.9.1? Version 1.0 installs separately. [Move your voice profiles](docs/SETUP.md#moving-from-an-earlier-version) before removing the old app.
 
-- [Installation, troubleshooting and rollback](docs/SETUP.md) · [Windows guide](https://github.com/Noah-DxD/AniTTS-Studio#readme)
-- [Engines, HERE WeGo and performance](docs/ADVANCED.md) · [Library format](docs/voice-library.md) · [Build from source](docs/BUILD.md)
-- [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Report a problem](https://github.com/Noah-DxD/AniTTS/issues) · [Security](SECURITY.md)
+## Development
+
+[Build from source](docs/BUILD.md) · [Engines and benchmarks](docs/ADVANCED.md) · [Voice pack format](docs/voice-library.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ## Special thanks
 
-- [FangKampanat’s gmaps-patches](https://github.com/fangkampanat/gmaps-patches), [Morphe](https://github.com/MorpheApp/morphe-patches), [bearinmindcat](https://github.com/bearinmindcat/morphe-patches) and [JohninNL’s Dutch App Patches](https://codeberg.org/JohninNL/nl-morphe-patches) for the Maps and car integration work that informed the research client.
-- [microG](https://github.com/microg/GmsCore), [ReVanced GmsCore](https://github.com/ReVanced/GmsCore) and [Morphe microG, formerly MicroG-RE](https://github.com/MorpheApp/morphe-microg) for their work on Google services compatibility.
-- [GitMag’s UnknownAuto](https://github.com/GitMag/UnknownAuto) and [Shizuku](https://github.com/RikkaApps/Shizuku) for the community tools used in Android Auto testing. These are separate projects. Neither is required to use AniTTS or Studio.
-- [Fish Audio](https://github.com/fishaudio/fish-speech), [crobs808](https://huggingface.co/crobs808/voicex-s1mini-onnx), [Aratako’s Irodori](https://huggingface.co/Aratako/Irodori-TTS-v5-Small), [Kyutai](https://github.com/kyutai-labs/pocket-tts), takuma104, BricksDisplay and [Qwen](https://github.com/QwenLM/Qwen3-TTS) for speech models and conversions.
-- [ONNX Runtime](https://github.com/microsoft/onnxruntime), [codec.cpp](https://github.com/mybigday/codec.cpp), [llama.cpp](https://github.com/ggml-org/llama.cpp), [ggml](https://github.com/ggml-org/ggml), [Opus](https://github.com/xiph/opus) and the Kotlin contributors for the software behind generation and playback.
+- **Maps integration** · [FangKampanat’s gmaps-patches](https://github.com/fangkampanat/gmaps-patches), [Morphe](https://github.com/MorpheApp/morphe-patches), [bearinmindcat](https://github.com/bearinmindcat/morphe-patches) and [JohninNL’s Dutch App Patches](https://codeberg.org/JohninNL/nl-morphe-patches)
+- **Google services compatibility** · [microG](https://github.com/microg/GmsCore), [ReVanced GmsCore](https://github.com/ReVanced/GmsCore) and [Morphe microG, formerly MicroG-RE](https://github.com/MorpheApp/morphe-microg)
+- **Android Auto testing** · [GitMag’s UnknownAuto](https://github.com/GitMag/UnknownAuto) and [Shizuku](https://github.com/RikkaApps/Shizuku)
+- **Voices and models** · [Fish Audio](https://github.com/fishaudio/fish-speech), [crobs808](https://huggingface.co/crobs808/voicex-s1mini-onnx), [Aratako’s Irodori](https://huggingface.co/Aratako/Irodori-TTS-v5-Small), [Kyutai](https://github.com/kyutai-labs/pocket-tts), takuma104, BricksDisplay and [Qwen](https://github.com/QwenLM/Qwen3-TTS)
+- **Speech generation and playback** · [ONNX Runtime](https://github.com/microsoft/onnxruntime), [codec.cpp](https://github.com/mybigday/codec.cpp), [llama.cpp](https://github.com/ggml-org/llama.cpp), [ggml](https://github.com/ggml-org/ggml), [Opus](https://github.com/xiph/opus) and the Kotlin contributors
 
-Original AniTTS code is [Apache-2.0](LICENSE). Models and other components have [separate terms](THIRD_PARTY_NOTICES.md). Fish S1 Mini is for noncommercial use unless separately licensed. AniTTS is independent of Google and the projects credited here.
+## License
+
+AniTTS is licensed under [Apache 2.0](LICENSE). The models and libraries have [their own licenses](THIRD_PARTY_NOTICES.md). Fish S1 Mini is for noncommercial use unless separately licensed. AniTTS is independent of Google and the projects listed above.
