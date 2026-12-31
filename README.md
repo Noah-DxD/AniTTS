@@ -2,9 +2,9 @@
 
 **Custom Japanese navigation voices for Google Maps and Android Auto.** Start with a short recording of a voice you like. AniTTS turns it into a voice pack for turns, lane changes, motorway exits and arrival announcements.
 
-**[Download the APK](https://github.com/Noah-DxD/AniTTS/releases/download/v1.0.0/AniTTS-v1.0.0-arm64-v8a.apk)** · [Installation](#installation) · [Google Maps setup](#google-maps-setup) · [Full guide](docs/SETUP.md) · [AniTTS Studio for Windows](https://github.com/Noah-DxD/AniTTS-Studio) · [Releases](https://github.com/Noah-DxD/AniTTS/releases)
+**[Download AniTTS](https://github.com/Noah-DxD/AniTTS/releases/download/v1.0.0/AniTTS-v1.0.0-arm64-v8a.apk)** · **[Download CustomTTS Gmaps](https://github.com/Noah-DxD/CustomTTS-Gmaps/releases/download/coverage11/CustomTTS-Gmaps-Coverage11.apk)** · [Installation](#installation) · [Google Maps setup](#google-maps-setup) · [Full guide](docs/SETUP.md) · [AniTTS Studio for Windows](https://github.com/Noah-DxD/AniTTS-Studio) · [Releases](https://github.com/Noah-DxD/AniTTS/releases)
 
-> **Can I use it with Google Maps today?** You can make and preview voice packs with the public apps. To hear them during a route, you need [CustomTTS Gmaps](https://github.com/Noah-DxD/CustomTTS-Gmaps), which is still private. Stock Google Maps can't play AniTTS packs, even if you set AniTTS as your default Android voice.
+Install **AniTTS** to create and play voice packs. Install **CustomTTS Gmaps** on the same phone to hear them during navigation. Stock Google Maps uses its own voice.
 
 ## Why I built it
 
@@ -25,7 +25,7 @@ I got my custom voice playing through the speakers of a **2021 Audi Q2** using a
 1. **Pick a voice.** Use a short MP3 or WAV of one speaker and type exactly what they said. Only use a voice you have permission to reproduce.
 2. **Choose the directions.** Make a pack on [Android](docs/SETUP.md#make-a-library-on-android) or use [AniTTS Studio on Windows](https://github.com/Noah-DxD/AniTTS-Studio#installation). Studio lets you start with 250 instructions or choose from 4,788.
 3. **Listen and edit.** Check the distances, lanes and turns. Redo any lines that sound wrong. Export the approved recordings as one `.anv` file if you're using a PC.
-4. **Try it on your phone.** Open Navigation in AniTTS, activate the pack and tap **Play a sample**. If you have the private client, follow the [Google Maps setup](#google-maps-setup) to hear it on a route.
+4. **Try it on your phone.** Open Navigation in AniTTS, activate the pack and tap **Play a sample**. Follow the [Google Maps setup](#google-maps-setup) to hear it on a route.
 
 ## AniTTS Studio
 
@@ -168,16 +168,16 @@ Use this route if you prefer the PC to do the generation. The phone needs only t
 
 ## Google Maps setup
 
-You'll need a working voice pack and access to [CustomTTS Gmaps](https://github.com/Noah-DxD/CustomTTS-Gmaps#installation). If you only want to make or preview a voice, you're done once the sample plays.
+You'll need a working voice pack and [CustomTTS Gmaps](https://github.com/Noah-DxD/CustomTTS-Gmaps#installation). If you only want to make or preview a voice, you're done once the sample plays.
 
 If you plan to use the car display, check the [Android Auto installation guide](#android-auto-installation) first.
 
 ### Connect AniTTS to Maps
 
 1. First confirm **Home → Play a sample** works in Navigation mode.
-2. On **Home → Maps integration**, look for **Download Maps client (private)**. If you see **Client detected**, skip to step 5. The button appears only when the expected package is absent.
-3. The button opens the [Coverage11 APK](https://github.com/Noah-DxD/CustomTTS-Gmaps/releases/download/coverage11/CustomTTS-Gmaps-Coverage11.apk) on GitHub. You need an account with access to the private repository. Sign in to GitHub in your browser, then reopen the link. A **404** usually means the signed-in account does not have access. If you have no access, skip this section. No public copy is included in AniTTS.
-4. Authorized testers should read the [client instructions](https://github.com/Noah-DxD/CustomTTS-Gmaps#installation) and verify the APK against its [private checksum](https://github.com/Noah-DxD/CustomTTS-Gmaps/releases/tag/coverage11). Use the compatible services specified by that project. Keep the client private. Install it on the same phone and Android profile as AniTTS, then return to **Home**.
+2. Open **Home → Maps integration**. If you see **Client detected**, skip to step 5.
+3. Use the Maps download button or [download the CustomTTS Gmaps APK](https://github.com/Noah-DxD/CustomTTS-Gmaps/releases/download/coverage11/CustomTTS-Gmaps-Coverage11.apk) here. Save the [checksum file](https://github.com/Noah-DxD/CustomTTS-Gmaps/releases/download/coverage11/SHA256SUMS.txt) in the same folder.
+4. Follow the [Maps installation guide](https://github.com/Noah-DxD/CustomTTS-Gmaps#installation) to verify the download, check the required services and install the APK in the same Android profile as AniTTS. Return to **Home**.
 5. Verify the client’s source, package `app.morphe.android.apps.maps` and signing fingerprint with its provider. If you trust it, tap **Allow Maps access** and confirm. This lets that client request matching recordings. Package detection alone does not establish compatibility. A changed signing key requires fresh approval.
 6. In the compatible client, set the app language and guidance voice to Japanese. Choose normal speed (100%), unmute directions and check its fallback voice. While parked, use a preview or a supported simulated route. Look for reported playback on AniTTS Home. A missing recording leaves playback to the client, so the voice can change.
 7. To stop sharing, choose **Home → Revoke Maps access**. Switching to Studio also pauses client playback.
@@ -190,7 +190,7 @@ When I installed the modified Maps APK with the normal Android installer, it wor
 
 **[Installation guide](https://github.com/GitMag/UnknownAuto#install-unknownauto)** · UnknownAuto on GitHub
 
-The guide covers UnknownAuto and [Shizuku](https://github.com/RikkaApps/Shizuku). Review the permissions they request before proceeding. AniTTS itself needs neither tool. The Maps APK is still private.
+The guide covers UnknownAuto and [Shizuku](https://github.com/RikkaApps/Shizuku). Review the permissions they request before proceeding. AniTTS itself needs neither tool.
 
 1. On your phone, check that the custom voice plays in the modified Maps app.
 2. With the car parked, connect the phone and open the Android Auto app launcher. Look for the modified Maps app.
