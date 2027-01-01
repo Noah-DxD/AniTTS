@@ -2,9 +2,9 @@
 
 **Custom Japanese navigation voices for Google Maps and Android Auto.** Start with a short recording of a voice you like. AniTTS turns it into a voice pack for turns, lane changes, motorway exits and arrival announcements.
 
-**[Download AniTTS](https://github.com/Noah-DxD/AniTTS/releases/download/v1.0.0/AniTTS-v1.0.0-arm64-v8a.apk)** · **[Download CustomTTS Gmaps](https://github.com/Noah-DxD/CustomTTS-Gmaps/releases/download/coverage11/CustomTTS-Gmaps-Coverage11.apk)** · [Installation](#installation) · [Google Maps setup](#google-maps-setup) · [Full guide](docs/SETUP.md) · [AniTTS Studio for Windows](https://github.com/Noah-DxD/AniTTS-Studio) · [Releases](https://github.com/Noah-DxD/AniTTS/releases)
+**[Download AniTTS](https://github.com/Noah-DxD/AniTTS/releases/download/v1.0.1/AniTTS-v1.0.1-arm64-v8a.apk)** · **[Download Maps + microG](https://github.com/Noah-DxD/CustomTTS-Gmaps/releases/download/v1.1.0/CustomTTS-Gmaps-Setup.apk)** · [Installation](#installation) · [Google Maps setup](#google-maps-setup) · [Full guide](docs/SETUP.md) · [AniTTS Studio for Windows](https://github.com/Noah-DxD/AniTTS-Studio) · [Releases](https://github.com/Noah-DxD/AniTTS/releases)
 
-Install **AniTTS** to create and play voice packs. Install **CustomTTS Gmaps** on the same phone to hear them during navigation. Stock Google Maps uses its own voice.
+Install **AniTTS** to create and play voice packs. For directions, [CustomTTS Setup](https://github.com/Noah-DxD/CustomTTS-Gmaps/releases/download/v1.1.0/CustomTTS-Gmaps-Setup.apk) installs the Maps client and microG on the same phone. Stock Google Maps uses its own voice.
 
 ## Why I built it
 
@@ -18,7 +18,7 @@ Say you're about 300 metres from a left turn. When the Maps client asks for **�
 
 With **Rich** selected, common directions can have up to five different wordings. That way you hear the same voice without the exact same line at every turn. Playback works offline and the phone doesn't need to load a speech model. Maps may still need a connection.
 
-I got my custom voice playing through the speakers of a **2021 Audi Q2** using a Galaxy S25 Ultra, wired Android Auto and a private build. I haven't verified wireless playback or tested the public 1.0.0 build in a car yet.
+I got my custom voice playing through the speakers of a **2021 Audi Q2** using a Galaxy S25 Ultra, wired Android Auto and a private build. I haven't verified wireless playback or tested the public 1.0.1 build in a car yet.
 
 ## Make your own navigation voice
 
@@ -45,10 +45,12 @@ You can also use AniTTS as your Android speech engine or save individual lines a
 
 You'll need an **ARM64 phone running Android 10 or later**. The download is about 90 MiB. If you already have a voice pack, you can skip the model download entirely.
 
+**Already on v1.0.0?** Install v1.0.1 over it to get the new download button. Keep your current voice packs and working Maps installation.
+
 **Upgrading from v0.9.1?** Keep the old app until you've moved your voices. Version 1.0 installs separately. If you're running a private build, read the [upgrade notes](docs/SETUP.md#moving-from-an-earlier-version) first.
 
 1. Check your Android version under **Settings → About phone**. On Samsung, tap **Software information**.
-2. On the phone, [download AniTTS-v1.0.0-arm64-v8a.apk](https://github.com/Noah-DxD/AniTTS/releases/download/v1.0.0/AniTTS-v1.0.0-arm64-v8a.apk). If you are on the [release page](https://github.com/Noah-DxD/AniTTS/releases/tag/v1.0.0), expand **Assets** and choose the file ending in **.apk**. You can ignore both source code archives.
+2. On the phone, [download AniTTS-v1.0.1-arm64-v8a.apk](https://github.com/Noah-DxD/AniTTS/releases/download/v1.0.1/AniTTS-v1.0.1-arm64-v8a.apk). If you are on the [release page](https://github.com/Noah-DxD/AniTTS/releases/tag/v1.0.1), expand **Assets** and choose the file ending in **.apk**. You can ignore both source code archives.
 3. For an extra check on Windows, [compare the checksum](docs/SETUP.md#check-a-download) before copying the APK to your phone.
 4. Open **Files** or **My Files → Downloads**. Tap the APK. If Android asks whether this browser or file manager may install apps, allow just that source temporarily, then return to the installer. Tap **Install** and **Open**. Keep security scanning on. If Android blocks the app, stop and check the file and device policy. [Android installation help](https://support.google.com/android/answer/9457058?hl=en).
 5. After installation, search Android Settings for **Install unknown apps**, select the browser or file manager you just used and turn its temporary permission back off.
@@ -68,14 +70,14 @@ Open the section that matches what you have.
 <details>
 <summary><strong>Move my profiles from an earlier version</strong></summary>
 
-Keep your old app until you have tested your new voice. The public v0.9.1 app and v1.0.0 have different signing identities and separate data. The internal package name of 1.0.0 is `dev.animetts.beta` to preserve compatibility with the signed release candidate. Its launcher label is **AniTTS**.
+**From v0.9.1**, keep your old app until you have tested your new voice. The two versions have different signing identities and separate data. The internal package name of 1.0.1 is `dev.animetts.beta` to preserve compatibility with the signed release candidate. Its launcher label is **AniTTS**.
 
 1. In the old app, open **Voices**, find your profile and choose **Export**. Save the ZIP to Downloads. Keep it private.
 2. In the new app, open **Studio → Voices → Import voice profile**. Choose the ZIP. Confirm you have permission to reproduce the voice. Tap **Activate**.
 3. Install your chosen model again if you want to generate speech. Settings, caches and models from v0.9.1 do not move automatically. Reimport .anv files separately in Navigation.
 4. Test playback before removing anything. Removing an app clears its local data.
 
-**Private research builds** can already own the `dev.animetts.predictive` provider. Android permits just one app to register that address. If you see a provider conflict, keep the working installation and use a separate device for 1.0.0. Do not delete a working installation to force an update.
+**Private research builds** can already own the `dev.animetts.predictive` provider. Android permits just one app to register that address. If you see a provider conflict, keep the working installation and use a separate device for 1.0.1. Do not delete a working installation to force an update.
 
 </details>
 
@@ -174,10 +176,12 @@ If you plan to use the car display, check the [Android Auto installation guide](
 
 ### Connect AniTTS to Maps
 
-1. First confirm **Home → Play a sample** works in Navigation mode.
-2. Open **Home → Maps integration**. If you see **Client detected**, skip to step 5.
-3. Use the Maps download button or [download the CustomTTS Gmaps APK](https://github.com/Noah-DxD/CustomTTS-Gmaps/releases/download/coverage11/CustomTTS-Gmaps-Coverage11.apk) here. Save the [checksum file](https://github.com/Noah-DxD/CustomTTS-Gmaps/releases/download/coverage11/SHA256SUMS.txt) in the same folder.
-4. Follow the [Maps installation guide](https://github.com/Noah-DxD/CustomTTS-Gmaps#installation) to verify the download, check the required services and install the APK in the same Android profile as AniTTS. Return to **Home**.
+**Choose one download.** [CustomTTS Setup](https://github.com/Noah-DxD/CustomTTS-Gmaps/releases/download/v1.1.0/CustomTTS-Gmaps-Setup.apk) includes Maps and MicroG RE 7.3.0. The [standalone Maps APK](https://github.com/Noah-DxD/CustomTTS-Gmaps/releases/download/v1.1.0/CustomTTS-Gmaps-Coverage11.apk) is for phones that already have compatible services. If both apps work, keep them.
+
+1. In Navigation, tap **Home → Play a sample** and check that you hear the right voice.
+2. Open **Home → Maps integration**. If the client is missing, tap **Download Maps + microG**. If Maps and microG are already installed, skip to step 5. If only microG is missing, use the [Setup link](https://github.com/Noah-DxD/CustomTTS-Gmaps/releases/download/v1.1.0/CustomTTS-Gmaps-Setup.apk) directly.
+3. Save [SHA256SUMS.txt](https://github.com/Noah-DxD/CustomTTS-Gmaps/releases/download/v1.1.0/SHA256SUMS.txt) and [verify your download](https://github.com/Noah-DxD/CustomTTS-Gmaps#2-install-coverage11). Open **Files → Downloads**, tap the APK and choose **Install**. Use the same Android profile as AniTTS.
+4. Open **CustomTTS Setup**. Follow the prompts to install **MicroG RE** and **CustomTTS Gmaps**. Android asks for confirmation for each missing app. When both cards are checked, you can remove Setup and keep both apps. If you chose standalone Maps, skip the wizard. Return to AniTTS **Home**.
 5. Verify the client’s source, package `app.morphe.android.apps.maps` and signing fingerprint with its provider. If you trust it, tap **Allow Maps access** and confirm. This lets that client request matching recordings. Package detection alone does not establish compatibility. A changed signing key requires fresh approval.
 6. In the compatible client, set the app language and guidance voice to Japanese. Choose normal speed (100%), unmute directions and check its fallback voice. While parked, use a preview or a supported simulated route. Look for reported playback on AniTTS Home. A missing recording leaves playback to the client, so the voice can change.
 7. To stop sharing, choose **Home → Revoke Maps access**. Switching to Studio also pauses client playback.
@@ -196,17 +200,17 @@ The guide covers UnknownAuto and [Shizuku](https://github.com/RikkaApps/Shizuku)
 2. With the car parked, connect the phone and open the Android Auto app launcher. Look for the modified Maps app.
 3. If it appears, open it and check that you hear a familiar instruction through the car speakers. If you only see the official Maps app, use a supported navigation app.
 
-I haven't confirmed wireless playback or verified the public 1.0.0 build in a car. See [Google’s vehicle testing guidance](https://developer.android.com/training/cars/testing) and the [roadmap](ROADMAP.md#physical-android-auto) for details. Generated speech can be late, incorrect or absent. Follow signs, traffic laws and actual road conditions. Park safely before making changes.
+I haven't confirmed wireless playback or verified the public 1.0.1 build in a car. See [Google’s vehicle testing guidance](https://developer.android.com/training/cars/testing) and the [roadmap](ROADMAP.md#physical-android-auto) for details. Generated speech can be late, incorrect or absent. Follow signs, traffic laws and actual road conditions. Park safely before making changes.
 
 ## Installation help
 
 <details>
 <summary><strong>Verify an APK or Windows installer</strong></summary>
 
-On Windows, download the matching **SHA256SUMS.txt** from the [Android release](https://github.com/Noah-DxD/AniTTS/releases/tag/v1.0.0) or the [Windows Studio release](https://github.com/Noah-DxD/AniTTS-Studio/releases/tag/v0.3.0). Keep the two checksum files separate. In File Explorer, open the folder containing your download. Type **powershell** in the address bar and press Enter. Run the line for your file.
+On Windows, download the matching **SHA256SUMS.txt** from the [Android release](https://github.com/Noah-DxD/AniTTS/releases/tag/v1.0.1) or the [Windows Studio release](https://github.com/Noah-DxD/AniTTS-Studio/releases/tag/v0.3.0). Keep the two checksum files separate. In File Explorer, open the folder containing your download. Type **powershell** in the address bar and press Enter. Run the line for your file.
 
 ```powershell
-Get-FileHash .\AniTTS-v1.0.0-arm64-v8a.apk -Algorithm SHA256
+Get-FileHash .\AniTTS-v1.0.1-arm64-v8a.apk -Algorithm SHA256
 Get-FileHash .\AniTTS-Studio-Setup.exe -Algorithm SHA256
 ```
 

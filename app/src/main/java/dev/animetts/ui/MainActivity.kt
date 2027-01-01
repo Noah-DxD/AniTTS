@@ -495,12 +495,12 @@ class MainActivity : Activity() {
             textSize = 16f
             text = getString(R.string.setup_guide)
         }
-        AlertDialog.Builder(this).setTitle("AniTTS 1.0.0 · Setup and safety")
+        AlertDialog.Builder(this).setTitle("AniTTS 1.0.1 · Setup and safety")
             .setView(ScrollView(this).apply { addView(content) })
             .setPositiveButton("Done", null)
             .setNeutralButton("Online guide") { _, _ ->
                 guarded { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(
-                    "https://github.com/Noah-DxD/AniTTS/blob/v1.0.0/docs/SETUP.md"))) }
+                    "https://github.com/Noah-DxD/AniTTS/blob/main/docs/SETUP.md"))) }
             }.show()
     }
 

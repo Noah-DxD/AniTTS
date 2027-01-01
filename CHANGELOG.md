@@ -2,6 +2,11 @@
 
 This history records public releases and earlier development milestones.
 
+## [1.0.1]
+
+- **Download Maps + microG** opens the signed CustomTTS Setup installer when the Maps client is missing. The standalone Maps APK remains available in the [setup guide](docs/SETUP.md#maps-and-android-auto).
+- Existing Maps installations and voice permissions are unchanged.
+
 ## [1.0.0]
 
 - Added a first-run link to AniTTS Studio for Windows and a step-by-step [setup guide](docs/SETUP.md).

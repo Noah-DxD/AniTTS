@@ -253,7 +253,7 @@ internal class NavigationScreens(private val ui: MainActivity, private val rt: R
             else -> "No compatible client detected"
         }, color = if (approved) ui.accent else ui.quiet)
         if (!installed) {
-            wide(maps, "Download Maps client (private)", !ui.busy) { downloadMapsClient() }
+            wide(maps, "Download Maps + microG", !ui.busy) { downloadMapsClient() }
         }
         if (!approved && signer != null) {
             wide(maps, "Allow Maps access", !ui.busy) {
@@ -286,8 +286,8 @@ internal class NavigationScreens(private val ui: MainActivity, private val rt: R
             }
             val target = Uri.parse(url.toASCIIString())
             val message = if (field == null) {
-                "CustomTTS-Gmaps is private. Sign in to GitHub in your browser with an account that has access. " +
-                    "Without access you may see a 404 page. You can still use voice previews and Studio. " +
+                "CustomTTS Setup (251 MiB) includes Maps and MicroG RE. Open Setup and confirm each missing app. " +
+                    "Sign in to GitHub with an account that has access to the private repository. " +
                     "Open the APK link on ${url.rawAuthority}? This does not grant access to recordings."
             } else {
                 "Open ${url.rawAuthority} in your browser? Check the publisher before installing. This does not grant access to recordings."
