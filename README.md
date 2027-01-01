@@ -244,7 +244,7 @@ Voice profiles can include your recording and transcript. Logs can reveal your r
 
 ## Development
 
-[Build from source](docs/BUILD.md) · [Engines and benchmarks](docs/ADVANCED.md) · [Voice pack format](docs/voice-library.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Documentation](docs/README.md) · [Build from source](docs/BUILD.md) · [Engines and benchmarks](docs/ADVANCED.md) · [Voice pack format](docs/voice-library.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ## Special thanks
 
@@ -256,4 +256,4 @@ Voice profiles can include your recording and transcript. Logs can reveal your r
 
 ## License
 
-AniTTS is licensed under [Apache 2.0](LICENSE). The models and libraries have [their own licenses](THIRD_PARTY_NOTICES.md). Fish S1 Mini is for noncommercial use unless separately licensed. AniTTS is independent of Google and the projects listed above.
+The original AniTTS code uses [Apache 2.0](LICENSE). The [third-party notices](THIRD_PARTY_NOTICES.md) cover the libraries, model packs and bundled Fish graph templates. Fish S1 Mini and its adapted graphs use [CC BY-NC-SA 4.0](app/src/main/assets/licenses/Model-CC-BY-NC-SA-4.0.txt). AniTTS is independent of Google and the projects listed above.

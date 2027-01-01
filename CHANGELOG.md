@@ -26,7 +26,7 @@ This history records public releases and earlier development milestones.
 - Added HERE WeGo Japanese, OsmAnd Japanese and custom preparation profiles. Preserved Generic Japanese and v0.9 cache keys. Recognize metric kanji, decimal and full-width variants, immediate turns, chained maneuvers and lane wording.
 - Added optional on-device history, an app filter, automatic recording of successful Japanese instructions, repeat preparation, local diagnostics and report export. Reuse matching completed audio when preparing a pack.
 - Added review of saved phrases and clips, fully buffered and adaptive playback alongside progressive streaming. Cached clips skip the wait. Fixed speech-cache isolation for nondefault requested pitch.
-- Extended the Android client probe with file validation, metadata, playback, errors and cancellation. The [stationary WeGo measurements](docs/V0.9.1-HERE-COMPATIBILITY.md) confirm fast repeated calls. Spatial audibility and general route coverage remain open. No model or default engine changes.
+- Extended the Android client probe with file validation, metadata, playback, errors and cancellation. The [stationary WeGo measurements](docs/archive/V0.9.1-HERE-COMPATIBILITY.md) confirm fast repeated calls. Spatial audibility and general route coverage remain open. No model or default engine changes.
 
 ## [0.9.0] - 2026-12-11
 
@@ -34,23 +34,23 @@ This history records public releases and earlier development milestones.
 
 - Add a Navigation page with automatic Japanese voice packs, configurable distance coverage, exact instruction import by language, and preparation of Japanese street names in left and right turn contexts.
 - Add opt-in hybrid playback for Fish and Qwen. Match exact prepared speech first, then a recognized Japanese template or compatible cached clauses. Full synthesis uses the original request when composition is unavailable. External TTS requests require individually reviewed named recordings. In-app preview can generate and audition pending clips.
-- Add an experimental Fish vocoder CPU arena for the stateful DAC. Matched Galaxy warm synthesis fell from 13.688 to 11.945 s with identical WAVs and about 256 MiB higher peak PSS. [Full-synthesis and vocoder measurements](docs/FISH-VOCODER-V09.md)
+- Add an experimental Fish vocoder CPU arena for the stateful DAC. Matched Galaxy warm synthesis fell from 13.688 to 11.945 s with identical WAVs and about 256 MiB higher peak PSS. [Full-synthesis and vocoder measurements](docs/archive/FISH-VOCODER-V09.md)
 - Run preparation in the background, give live TTS priority, and keep completed clips for manual resume. Add separate prepared and learned storage budgets, preparation estimates and per-item time and audio limits.
 
 ### Measurements
 
-- A preliminary Galaxy Fish run measured median warm first PCM of 2 ms for exact prepared phrases and 5 ms for fully cached compositions, each over three requests. One probe request spent 13.179 s generating a previously unseen named clause. Automatic readback identified pronunciation concerns in some prepared and generated clips. [Navigation measurements and methods](docs/V0.9-HYBRID-NAVIGATION.md)
+- A preliminary Galaxy Fish run measured median warm first PCM of 2 ms for exact prepared phrases and 5 ms for fully cached compositions, each over three requests. One probe request spent 13.179 s generating a previously unseen named clause. Automatic readback identified pronunciation concerns in some prepared and generated clips. [Navigation measurements and methods](docs/archive/V0.9-HYBRID-NAVIGATION.md)
 
 ### Research
 
-- Add a Fish stateful vocoder profiling probe and a standalone Qwen bounded vocoder replay. Both desktop experiments preserved emitted PCM in the compared fixtures. The standalone Qwen experiment reached its Galaxy process timeout. [Fish vocoder](docs/FISH-VOCODER-V09.md) · [Qwen vocoder replay](docs/QWEN-V09-OVERLAP.md)
+- Add a Fish stateful vocoder profiling probe and a standalone Qwen bounded vocoder replay. Both desktop experiments preserved emitted PCM in the compared fixtures. The standalone Qwen experiment reached its Galaxy process timeout. [Fish vocoder](docs/archive/FISH-VOCODER-V09.md) · [Qwen vocoder replay](docs/archive/QWEN-V09-OVERLAP.md)
 
 ## [0.8.0] - 2026-12-09
 
 - Add an experimental Fish slow transformer with shared, bucketed KV state on CPU. It combines with either Fish decoder. On the matched Galaxy stateful-DAC test, warm slow decode fell from 22.265 to 2.480 s and total synthesis from 34.364 to 14.794 s. The paired WAVs were byte-identical.
 - Add an experimental Qwen causal stream. On the matched Galaxy app test, warm synthesis fell from 30.681 to 24.114 s and first PCM from 2.955 to 2.242 s. The native test preserved generated acoustic codes. PCM differed slightly with the new chunk boundaries.
 - Handle a synthesis worker that exits without a terminal event and a cancellation race at the event queue. Debug-only live traces record stage and callback progress without recording request text or audio.
-- Record process CPU time in new benchmark exports. All ten default-mode regression WAVs for the five model packs matched v0.7 byte for byte. [v0.8 benchmark report](docs/V0.8-TRANSFORMER-ACCELERATION.md)
+- Record process CPU time in new benchmark exports. All ten default-mode regression WAVs for the five model packs matched v0.7 byte for byte. [v0.8 benchmark report](docs/archive/V0.8-TRANSFORMER-ACCELERATION.md)
 
 ## [0.7.0] - 2026-12-04
 
@@ -69,7 +69,7 @@ This history records public releases and earlier development milestones.
 
 - Verified strict Hexagon V79 placement for three connected vocoder regions and a statically quantized transformer projection. The tested regions ran slower than CPU. The largest region showed substantial waveform drift. App inference remains on CPU.
 
-[v0.7 measurements and reproduction](docs/V0.7-FISH-ACCELERATION.md)
+[v0.7 measurements and reproduction](docs/archive/V0.7-FISH-ACCELERATION.md)
 
 ## [0.6.0] - 2026-12-03
 
@@ -85,7 +85,7 @@ This history records public releases and earlier development milestones.
 - Implemented per-layer Fish attention and vocoder state in a standalone decoder replay that preserved real utterance PCM within one count.
 - Compared selective Pocket codec precision and progressive schedules. The buffered mixed pack retains the BF16 codec, which had the stronger speaker similarity in the paired tests.
 
-[v0.6 measurements and reproduction](docs/V0.6-HARDWARE-ACCELERATION.md)
+[v0.6 measurements and reproduction](docs/archive/V0.6-HARDWARE-ACCELERATION.md)
 
 ## [0.5.0] - 2026-12-02
 
@@ -110,7 +110,7 @@ This history records public releases and earlier development milestones.
 - Evaluated Irodori v4.1 Small MeanFlow, Fun-CosyVoice3 and VoxCPM2 as separate experiments.
 - Measured persistent Fish DAC attention state and bounded vocoder history in a desktop component probe. The app retains the existing Fish CPU decoder.
 
-[v0.5 comparison methods and results](docs/V0.5-HIGH-QUALITY-ENGINES.md)
+[v0.5 comparison methods and results](docs/archive/V0.5-HIGH-QUALITY-ENGINES.md)
 
 ## [0.4.0] - 2026-11-30
 
@@ -122,7 +122,7 @@ This history records public releases and earlier development milestones.
 
 ### Verified
 
-- All six v0.4 Galaxy comparison WAVs matched their v0.3 counterparts byte for byte. Pocket Q8 reached first PCM in 269 ms on the matched warm app pass. [Galaxy verification](docs/V0.4-VOICE-QUALITY.md)
+- All six v0.4 Galaxy comparison WAVs matched their v0.3 counterparts byte for byte. Pocket Q8 reached first PCM in 269 ms on the matched warm app pass. [Galaxy verification](docs/archive/V0.4-VOICE-QUALITY.md)
 
 ### Research
 
@@ -140,7 +140,7 @@ This history records public releases and earlier development milestones.
 ### Research
 
 - Added reproducible tests for Pocket prefill, memory and reference-length changes.
-- Investigated Fish and Qwen decoder costs and reproduced the Adreno Vulkan failures. CPU remained the inference path. [v0.3 measurements](docs/V0.3-INFERENCE-BENCHMARK.md)
+- Investigated Fish and Qwen decoder costs and reproduced the Adreno Vulkan failures. CPU remained the inference path. [v0.3 measurements](docs/archive/V0.3-INFERENCE-BENCHMARK.md)
 
 ## [0.2.0] - 2026-11-29
 

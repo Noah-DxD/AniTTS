@@ -2,6 +2,10 @@
 
 Original AniTTS application and tooling code use [Apache-2.0](LICENSE). The upstream code, binaries and models below retain their own terms. Full runtime notices are in [`app/src/main/assets/licenses`](app/src/main/assets/licenses) and are accessible from **Models → Third-party licenses** in the app.
 
+## Distribution boundaries
+
+The Android APK includes runtime code, model manifests, Fish graph templates and the recipes listed below. The full speech models download separately. The [Windows editor](https://github.com/Noah-DxD/AniTTS-Studio/blob/main/THIRD_PARTY_NOTICES.md) and [Maps installer](https://github.com/Noah-DxD/CustomTTS-Gmaps#source-and-distribution) are separate downloads with their own notices. The in-app link does not package either program in the Android APK.
+
 ## Application and native runtime
 
 | Component | Pin and terms | Distribution and attribution |
@@ -35,8 +39,8 @@ Model download rights and the right to clone a particular speaker are separate. 
 
 The `fish-dac` APK assets contain two graph templates adapted from the pinned crobs808 Fish S1-mini INT8 export. Copyright Fish Audio and contributors. Credit crobs808 for the ONNX export and quantization. AniTTS modified the graphs to expose and retain attention caches, causal convolution history and transposed-convolution overlap for incremental decoding. The graph adaptations are available under **CC BY-NC-SA 4.0**. Learned parameters are read from the separately installed Fish pack. [Source export](https://huggingface.co/crobs808/voicex-s1mini-onnx/tree/d4190d8a5741586f4e4253ff358e8d5e90c33bb5/int8) · [License terms](app/src/main/assets/licenses/Model-CC-BY-NC-SA-4.0.txt) · [APK attribution](app/src/main/assets/licenses/Attribution.txt) · [Graph templates and generation instructions](docs/FISH-DECODER-ASSETS.md)
 
-The Fish slow-transformer recipes are adaptations of the same pinned export under **CC BY-NC-SA 4.0**. The shared KV recipe replaces repeated attention-cache expansion and concatenation with grouped-query attention and reusable state. The projection recipe used for diagnosis selects the output columns used in speech generation. Both recipes reconstruct their graphs from the user's installed files. [Transformer benchmarks and methods](docs/V0.8-TRANSFORMER-ACCELERATION.md)
+The Fish slow-transformer recipes are adaptations of the same pinned export under **CC BY-NC-SA 4.0**. The shared KV recipe replaces repeated attention-cache expansion and concatenation with grouped-query attention and reusable state. The projection recipe used for diagnosis selects the output columns used in speech generation. Both recipes reconstruct their graphs from the user's installed files. [Transformer benchmarks and methods](docs/archive/V0.8-TRANSFORMER-ACCELERATION.md)
 
 ## Research dependencies
 
-The mixed Pocket pack uses the same Q8 backbone and BF16 codec files from the pinned BricksDisplay revision and under the same CC BY 4.0 terms. The optional desktop comparison of the original 24-layer model uses separately obtained weights, upstream Pocket TTS and PyTorch. The standalone HTP probe uses separately obtained ONNX Runtime and Qualcomm runtime artifacts and their accompanying licenses. [Pinned Pocket assets](docs/V0.4-VOICE-QUALITY.md) · [Irodori terms](docs/IRODORI-EXPERIMENT.md) · [QNN experiment dependencies](experiments/qnn/README.md) · [CosyVoice and VoxCPM terms](docs/COSYVOICE-VOXCPM-EXPERIMENTS.md)
+The mixed Pocket pack uses the same Q8 backbone and BF16 codec files from the pinned BricksDisplay revision and under the same CC BY 4.0 terms. The optional desktop comparison of the original 24-layer model uses separately obtained weights, upstream Pocket TTS and PyTorch. The standalone HTP probe uses separately obtained ONNX Runtime and Qualcomm runtime artifacts and their accompanying licenses. [Pinned Pocket assets](docs/archive/V0.4-VOICE-QUALITY.md) · [Irodori terms](docs/IRODORI-EXPERIMENT.md) · [QNN experiment dependencies](experiments/qnn/README.md) · [CosyVoice and VoxCPM terms](docs/COSYVOICE-VOXCPM-EXPERIMENTS.md)

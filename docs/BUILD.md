@@ -26,17 +26,17 @@ The 1.0 application ID is `dev.animetts.beta`. The suffix preserves compatibilit
 Keep release keys and credentials outside Git. Use the same privately managed key for releases that should install as updates. The unsigned release APK from Gradle is already aligned. Sign it with Build Tools 35.0.0 and verify the signed file before creating the checksum. The example lets `apksigner` prompt for the password.
 
 ```sh
-mkdir -p .release/v1.0.0
-apk=.release/v1.0.0/AniTTS-v1.0.0-arm64-v8a.apk
+mkdir -p .release/v1.0.1
+apk=.release/v1.0.1/AniTTS-v1.0.1-arm64-v8a.apk
 "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks /path/to/private-release-key.p12 --ks-key-alias anitts-beta --out "$apk" app/build/outputs/apk/release/app-release-unsigned.apk
 "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk"
 "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$apk"
 pwsh -File tools/verify-apk.ps1 -Apk "$apk"
-(cd .release/v1.0.0 && sha256sum AniTTS-v1.0.0-arm64-v8a.apk > SHA256SUMS.txt)
+(cd .release/v1.0.1 && sha256sum AniTTS-v1.0.1-arm64-v8a.apk > SHA256SUMS.txt)
 ```
 
 Verify a new installation on a clean ARM64 test device with `adb install`, launch AniTTS and confirm Android's system TTS settings list it. Use a permitted reference and an installed model for offline synthesis checks. Keep device IDs, device logs, generated audio and reference data out of public artifacts.
 
 ## Optional Maps client download
 
-The `maps_client_download_url` resource in `app/src/main/res/values/strings.xml` points to the private Coverage11 GitHub release asset. Only authorized accounts can download it. Clearing this resource restores the manual HTTPS link prompt. The link is visible in the APK. Never embed credentials or signed temporary URLs. If the destination changes, update the confirmation copy and setup guide too.
+The `maps_client_download_url` resource in `app/src/main/res/values/strings.xml` opens the [CustomTTS Setup v1.1.0 installer](https://github.com/Noah-DxD/CustomTTS-Gmaps/releases/tag/v1.1.0) with Maps and microG. The standalone Coverage11 APK remains available separately. No Maps or microG binaries are packaged in AniTTS. Only authorized accounts can download it. Clearing this resource restores the manual HTTPS link prompt. The link is visible in the APK. Never embed credentials or signed temporary URLs. If the destination changes, update the confirmation copy and setup guide too.

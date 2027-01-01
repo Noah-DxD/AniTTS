@@ -78,7 +78,7 @@ Median warm processing dropped 12.7% and peak PSS increased by approximately 256
 
 ### Reproduce
 
-Generate or reuse the same pinned stateful decoder graphs with the [existing DAC validation tools](FISH-STATEFUL-OPTIMIZATION.md#stateful-vocoder-on-desktop). Use authorized local acoustic codes. Keep the output directory, traces and WAVs private.
+Generate or reuse the same pinned stateful decoder graphs with the [existing DAC validation tools](../FISH-STATEFUL-OPTIMIZATION.md#stateful-vocoder-on-desktop). Use authorized local acoustic codes. Keep the output directory, traces and WAVs private.
 
 ```powershell
 python tools/profile_fish_vocoder.py .work/private/decoder .work/private/speech.npy `

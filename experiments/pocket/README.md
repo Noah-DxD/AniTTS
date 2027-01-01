@@ -17,7 +17,7 @@ The separate native `pocket-probe` accepts a model file, codec file, input direc
 
 ## Compare Pocket decoding on device
 
-The 0.3 development build emits the first four Pocket Mimi frames while generation continues on single-segment requests. It decodes growing causal prefixes and submits only new PCM. Requests with several text segments use the existing segment joins. The Qwen and Fish paths keep their existing behavior. [Galaxy benchmark and limitations](../../docs/V0.3-INFERENCE-BENCHMARK.md)
+The 0.3 development build emits the first four Pocket Mimi frames while generation continues on single-segment requests. It decodes growing causal prefixes and submits only new PCM. Requests with several text segments use the existing segment joins. The Qwen and Fish paths keep their existing behavior. [Galaxy benchmark and limitations](../../docs/archive/V0.3-INFERENCE-BENCHMARK.md)
 
 Stage the two Pocket GGUF files in `model/`, the local TSV and reference WAVs in `inputs/`, and the executable beside its `lib/` directory. Start each pass with an empty output directory to include new reference enrollment. Keep the recordings, generated audio and models outside version control.
 
@@ -30,6 +30,6 @@ export LD_LIBRARY_PATH=./lib
 
 `timings.csv` tracks voice enrollment, prompt and prefill, generation wall time, decoding, first PCM, process RSS and estimated playback gaps. Generation wall time includes decoder calls made during the generation loop. Decoder time also includes the final decode. Compare matching WAV hashes to check whether the scheduling changes affect output.
 
-The probe also accepts `hybrid` as the provider to request codec Vulkan with a CPU backbone. To reproduce the reference or memory controls, append `reuse-voice` after `multiple`, or append `no-reuse 512` to cap the backbone microbatch without reusing its voice prefix. These controls run in the standalone probe. [Galaxy results](../../docs/V0.3-INFERENCE-BENCHMARK.md#pocket-reference-and-memory-experiments)
+The probe also accepts `hybrid` as the provider to request codec Vulkan with a CPU backbone. To reproduce the reference or memory controls, append `reuse-voice` after `multiple`, or append `no-reuse 512` to cap the backbone microbatch without reusing its voice prefix. These controls run in the standalone probe. [Galaxy results](../../docs/archive/V0.3-INFERENCE-BENCHMARK.md#pocket-reference-and-memory-experiments)
 
 [Model and runtime provenance](../../THIRD_PARTY_NOTICES.md) · [Galaxy comparison](../../docs/BENCHMARKS.md)

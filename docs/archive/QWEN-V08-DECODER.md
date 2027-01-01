@@ -74,13 +74,13 @@ The Android JNI bridge shares the tested causal stream implementation with the s
 
 ## Reproduce the isolated probe
 
-Build the ARM64 probe from the pinned codec.cpp source and libraries described in the [build guide](BUILD.md). Use a separate output directory. `-ProbeOnly -QwenLab` enables the experiment and leaves the application bridge untouched.
+Build the ARM64 probe from the pinned codec.cpp source and libraries described in the [build guide](../BUILD.md). Use a separate output directory. `-ProbeOnly -QwenLab` enables the experiment and leaves the application bridge untouched.
 
 ```powershell
 ./experiments/pocket/build-native.ps1 -ProbeOnly -QwenLab -Output .work/qwen-lab
 ```
 
-Use the [standalone probe format](../experiments/pocket/README.md) to stage a private test plan with one Japanese target per row. Reuse the same saved conditioning file for matching arms. The examples below use the current 600 ms chunk setting, six CPU threads and seed 42. `ANIMETTS_QWEN_SAVE_CODES` saves the actual generated codebook frames only in the local results. Keep references, generated codes, WAVs and model weights outside Git.
+Use the [standalone probe format](../../experiments/pocket/README.md) to stage a private test plan with one Japanese target per row. Reuse the same saved conditioning file for matching arms. The examples below use the current 600 ms chunk setting, six CPU threads and seed 42. `ANIMETTS_QWEN_SAVE_CODES` saves the actual generated codebook frames only in the local results. Keep references, generated codes, WAVs and model weights outside Git.
 
 ```sh
 export LD_LIBRARY_PATH=./lib

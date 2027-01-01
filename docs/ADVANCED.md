@@ -57,17 +57,19 @@ In Studio mode, open **Home → Android TTS settings** and select **AniTTS** as 
 
 ## Try the experimental CPU modes
 
-- Select Fish Audio, then choose **Settings → AI engine → Fish transformer → Shared KV CPU transformer (experimental)**. You can independently select **Fish decoder → Stateful CPU decoder (experimental)**. Both use the installed S1-mini INT8 pack and existing voice conditioning. The matched Japanese benchmarks recommend combining them when total generation time is the priority. [Fish benchmarks and methods](V0.8-TRANSFORMER-ACCELERATION.md)
-- With the stateful DAC selected, **Fish vocoder CPU arena (experimental)** trades memory retention for faster synthesis. On the matched Galaxy run, it cut warm synthesis from 13.688 to 11.945 s with identical audio and increased peak PSS by about 256 MiB. [Vocoder timings and memory](FISH-VOCODER-V09.md)
-- Select Qwen, then choose **Settings → AI engine → Qwen streaming → Causal CPU stream (experimental)**. It starts decoding after four frames and reduces repeated waveform work later in the request. The original modes are the defaults. Android TTS, previews and comparisons use the selected mode. Prepared phrases and generated audio have separate cache identities for each mode. [Qwen decoder measurements](QWEN-V08-DECODER.md)
+- Select Fish Audio, then choose **Settings → AI engine → Fish transformer → Shared KV CPU transformer (experimental)**. You can independently select **Fish decoder → Stateful CPU decoder (experimental)**. Both use the installed S1-mini INT8 pack and existing voice conditioning. The matched Japanese benchmarks recommend combining them when total generation time is the priority. [Fish benchmarks and methods](archive/V0.8-TRANSFORMER-ACCELERATION.md)
+- With the stateful DAC selected, **Fish vocoder CPU arena (experimental)** trades memory retention for faster synthesis. On the matched Galaxy run, it cut warm synthesis from 13.688 to 11.945 s with identical audio and increased peak PSS by about 256 MiB. [Vocoder timings and memory](archive/FISH-VOCODER-V09.md)
+- Select Qwen, then choose **Settings → AI engine → Qwen streaming → Causal CPU stream (experimental)**. It starts decoding after four frames and reduces repeated waveform work later in the request. The original modes are the defaults. Android TTS, previews and comparisons use the selected mode. Prepared phrases and generated audio have separate cache identities for each mode. [Qwen decoder measurements](archive/QWEN-V08-DECODER.md)
 
 ## Prepare offline navigation speech
+
+For custom Google Maps voices, use the [Navigation voice pack instructions](SETUP.md#maps-and-android-auto). This section covers speech requested through Android TTS in Studio mode, including HERE WeGo.
 
 In Studio mode, open **Studio → Prepare navigation audio** or **Settings → Navigation voices and cache**. Select the active voice, language, and speech speed. For Japanese, select phrase categories and distance coverage, or import a list of street names for left and right turn contexts. You can also import or enter complete instructions in any language exposed by the selected engine. Prepared speech is scoped to the selected voice, engine, language, speed, and synthesis settings.
 
 Preparation runs locally in the background. Live TTS takes priority, and **Resume preparation** picks up the missing phrases. Prepared audio uses available space with a 64 MiB reserve. For large libraries and long instructions, use [PC generation and checked import](voice-library.md). Learned clips use a separate 32 MiB default budget with least-recently-used eviction. Longer items are skipped if they exceed preparation time or audio duration limits and can be retried on resume.
 
-Enable **Hybrid navigation (experimental)** to try compatible Japanese clips with Fish or Qwen. Exact prepared instructions have priority. If a live request needs a pending or unseen name, AniTTS synthesizes the complete request. To hear a proposed clip first, use **Preview named clauses**, then **Review cached names → Listen → Approve clip** when its spoken name and maneuver are correct. Use **Play as Android navigation** and **Play full AI synthesis** to compare paths, and **Save last preview WAV** to keep a local sample. [Navigation guide, budgets, and app compatibility](V0.9-HYBRID-NAVIGATION.md)
+Enable **Hybrid navigation (experimental)** to try compatible Japanese clips with Fish or Qwen. Exact prepared instructions have priority. If a live request needs a pending or unseen name, AniTTS synthesizes the complete request. To hear a proposed clip first, use **Preview named clauses**, then **Review cached names → Listen → Approve clip** when its spoken name and maneuver are correct. Use **Play as Android navigation** and **Play full AI synthesis** to compare paths, and **Save last preview WAV** to keep a local sample. [Navigation guide, budgets, and app compatibility](archive/V0.9-HYBRID-NAVIGATION.md)
 
 ### Set up HERE WeGo
 
@@ -77,7 +79,7 @@ Enable **Hybrid navigation (experimental)** to try compatible Japanese clips wit
 4. Optionally open **Learning and request history**. Enable local text history and automatic learning to retain successful new Japanese recordings. Use the HERE-only filter to review misses, listen to complete recordings and prepare selected or repeated requests. Switch off logging when finished. Instructions and times can disclose your location. History, exported reports, preparation plans and cached audio have separate lifetimes.
 5. In **Settings → Playback**, choose progressive for the earliest uncached PCM, fully buffered to avoid inference gaps, or adaptive to hold slow speech until complete. Cached hits start immediately in every mode. A long buffer can make an instruction arrive too late. Keep the optional fallback deadline in mind.
 
-Two repeated WeGo requests reached the Android callback in 12 ms each in a stationary simulation. One required explicit preparation after the first attempt was cancelled. A two-request replay cannot establish route coverage. Uncached Fish remains slower than real time. [Galaxy tests and limitations](V0.9.1-HERE-COMPATIBILITY.md) · [Japanese patterns](HERE-PATTERNS.md) · [Local corpus tool and sources](HERE-SOURCES.md)
+Two repeated WeGo requests reached the Android callback in 12 ms each in a stationary simulation. One required explicit preparation after the first attempt was cancelled. A two-request replay cannot establish route coverage. Uncached Fish remains slower than real time. [Galaxy tests and limitations](archive/V0.9.1-HERE-COMPATIBILITY.md) · [Japanese patterns](HERE-PATTERNS.md) · [Local corpus tool and sources](HERE-SOURCES.md)
 
 ## Compare installed voices
 
@@ -87,7 +89,7 @@ Play the original reference and the generated clips, then optionally rate speake
 
 ## Galaxy S25 Ultra results
 
-In the preliminary v0.9 Fish navigation run, warm first PCM was 2 ms median for exact prepared instructions and 5 ms for fully cached compositions over three requests each. Generating one previously unseen named clause took 13.179 s in the preliminary probe. First PCM indicates delivery to the callback. These cache timings apply to prepared audio playback. [v0.9 navigation measurements and method](V0.9-HYBRID-NAVIGATION.md)
+In the preliminary v0.9 Fish navigation run, warm first PCM was 2 ms median for exact prepared instructions and 5 ms for fully cached compositions over three requests each. Generating one previously unseen named clause took 13.179 s in the preliminary probe. First PCM indicates delivery to the callback. These cache timings apply to prepared audio playback. [v0.9 navigation measurements and method](archive/V0.9-HYBRID-NAVIGATION.md)
 
 The paired v0.8 Japanese navigation comparisons below bypassed generated-audio caching. Warm values are medians of three runs. RTF is synthesis time divided by audio duration.
 
@@ -98,13 +100,13 @@ The paired v0.8 Japanese navigation comparisons below bypassed generated-audio c
 | Qwen original stream | 2.955 s | 30.681 s | 6.85 |
 | Qwen causal stream | 2.242 s | 24.114 s | 5.38 |
 
-The project owner's listening assessment favors Fish for naturalness and Qwen as a second choice. The three Pocket configurations sounded robotic to that listener. This feedback reflects the chosen voices and samples. [Full v0.8 benchmarks and listening context](V0.8-TRANSFORMER-ACCELERATION.md) · [Earlier five-engine measurements](V0.6-HARDWARE-ACCELERATION.md)
+The project owner's listening assessment favors Fish for naturalness and Qwen as a second choice. The three Pocket configurations sounded robotic to that listener. This feedback reflects the chosen voices and samples. [Full v0.8 benchmarks and listening context](archive/V0.8-TRANSFORMER-ACCELERATION.md) · [Earlier five-engine measurements](archive/V0.6-HARDWARE-ACCELERATION.md)
 
 ## Experimental research
 
-v0.9 adds profiling and standalone replay tools for the Fish vocoder and Qwen waveform tail. The Fish allocator ran successfully in the Android app. The separate Snake rewrite and Qwen bounded vocoder experiments preserved PCM in desktop replay. The standalone Qwen replay reached its process timeout on the Galaxy. [Fish vocoder profile](FISH-VOCODER-V09.md) · [Qwen bounded vocoder experiment](QWEN-V09-OVERLAP.md)
+v0.9 adds profiling and standalone replay tools for the Fish vocoder and Qwen waveform tail. The Fish allocator ran successfully in the Android app. The separate Snake rewrite and Qwen bounded vocoder experiments preserved PCM in desktop replay. The standalone Qwen replay reached its process timeout on the Galaxy. [Fish vocoder profile](archive/FISH-VOCODER-V09.md) · [Qwen bounded vocoder experiment](archive/QWEN-V09-OVERLAP.md)
 
-Standalone Galaxy tests verified Hexagon execution for a Fish convolution stage, three larger Fish vocoder regions and a statically quantized Fish transformer projection. The isolated convolution ran faster on HTP. The larger vocoder regions and the projection ran slower than CPU, and the largest vocoder region showed substantial waveform drift. The app's two Fish decoders use CPU inference. [v0.7 Fish HTP tests](FISH-HTP-REGIONS.md) · [v0.6 hardware results](V0.6-HARDWARE-ACCELERATION.md) · [Alternative engine screening](VOICE-ENGINE-CANDIDATES.md)
+Standalone Galaxy tests verified Hexagon execution for a Fish convolution stage, three larger Fish vocoder regions and a statically quantized Fish transformer projection. The isolated convolution ran faster on HTP. The larger vocoder regions and the projection ran slower than CPU, and the largest vocoder region showed substantial waveform drift. The app's two Fish decoders use CPU inference. [v0.7 Fish HTP tests](FISH-HTP-REGIONS.md) · [v0.6 hardware results](archive/V0.6-HARDWARE-ACCELERATION.md) · [Alternative engine screening](VOICE-ENGINE-CANDIDATES.md)
 
 ## Build from source
 

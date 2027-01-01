@@ -1,6 +1,6 @@
 # Hardware inference investigation
 
-The v0.6 standalone tests evaluated Irodori on Adreno Vulkan and two fixed ONNX decoder components on Hexagon HTP and QNN GPU. Strict HTP sessions executed both tested components on the NPU. The Fish convolution stage improved, and the community Irodori decoder took longer than on CPU. [Irodori Galaxy results](IRODORI-V06.md) · [QNN placement and timing](../experiments/qnn/README.md)
+The v0.6 standalone tests evaluated Irodori on Adreno Vulkan and two fixed ONNX decoder components on Hexagon HTP and QNN GPU. Strict HTP sessions executed both tested components on the NPU. The Fish convolution stage improved, and the community Irodori decoder took longer than on CPU. [Irodori Galaxy results](archive/IRODORI-V06.md) · [QNN placement and timing](../experiments/qnn/README.md)
 
 ## Galaxy S25 Ultra Vulkan failure
 

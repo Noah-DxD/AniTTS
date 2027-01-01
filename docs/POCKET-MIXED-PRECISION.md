@@ -6,7 +6,7 @@ The previous [BF16-flow experiment](POCKET-QUALITY-OPTIMIZATION.md) changed only
 
 ## Desktop quality screening
 
-The same four authorized references, full and short lengths, Japanese navigation and expressive targets, temperature 0.30, and seeds 42 and 73 produced 16 paired clips per configuration. Each comparison uses SenseVoice with punctuation, spacing and the written form of 320 normalized and compares WeSpeaker embeddings with the full source recording. The Q8 and BF16 controls come from the earlier [v0.4 comparison](V0.4-VOICE-QUALITY.md) with the same model pins and test inputs. Desktop RTF from separate runs serves as a timing reference.
+The same four authorized references, full and short lengths, Japanese navigation and expressive targets, temperature 0.30, and seeds 42 and 73 produced 16 paired clips per configuration. Each comparison uses SenseVoice with punctuation, spacing and the written form of 320 normalized and compares WeSpeaker embeddings with the full source recording. The Q8 and BF16 controls come from the earlier [v0.4 comparison](archive/V0.4-VOICE-QUALITY.md) with the same model pins and test inputs. Desktop RTF from separate runs serves as a timing reference.
 
 | Backbone / codec | Weight bytes | Mean speaker cosine | Matching navigation ASR | Median desktop RTF |
 | --- | ---: | ---: | ---: | ---: |
